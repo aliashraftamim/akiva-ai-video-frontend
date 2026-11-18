@@ -1,0 +1,258 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { AlertCircle, Check, Upload } from "lucide-react";
+import { BoxBanner } from "@/components/box-card";
+import { cn } from "@/lib/utils";
+
+const MAX_UPLOAD_MB = 5;
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+type Errors = Partial<Record<"banner" | "name" | "url", string>>;
+
+function validate(name: string, url: string, file: File | null): Errors {
+  const errors: Errors = {};
+  if (!file) errors.banner = "Upload a banner image.";
+  else if (!ACCEPTED_TYPES.includes(file.type)) errors.banner = "Use a JPEG, PNG or WebP image.";
+  else if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
+    errors.banner = `The image must be ${MAX_UPLOAD_MB} MB or smaller.`;
+
+  if (!name.trim()) errors.name = "Enter a name.";
+  else if (name.trim().length > 60) errors.name = "Keep the name under 60 characters.";
+
+  try {
+    const parsed = new URL(url);
+    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+  } catch {
+    errors.url = "Enter a full link starting with https://";
+  }
+  return errors;
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-1.5 flex items-center gap-1.5 text-[13px] text-destructive">
+      <AlertCircle className="size-3.5" aria-hidden="true" />
+      {message}
+    </p>
+  );
+}
+
+const inputClass =
+  "h-12 w-full rounded-xl border border-neutral-300 bg-background px-3.5 text-base outline-none placeholder:text-muted-foreground focus:border-brand focus:ring-3 focus:ring-brand/15 aria-invalid:border-destructive dark:border-input";
+
+export function SubmitBoxForm() {
+  const ids = useId();
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const [done, setDone] = useState(false);
+
+  // Release the last preview URL when the form unmounts.
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  function selectFile(next: File | null) {
+    setFile(next);
+    setPreviewUrl(next ? URL.createObjectURL(next) : null);
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextErrors = validate(name, url, file);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    // TODO(T13): POST multipart form to /api/boxes once the backend is ready.
+    setDone(true);
+  }
+
+  function reset() {
+    setName("");
+    setUrl("");
+    selectFile(null);
+    setErrors({});
+    setDone(false);
+  }
+
+  if (done) {
+    return (
+      <div
+        role="status"
+        className="mt-10 flex flex-wrap items-center gap-8 rounded-2xl border bg-card px-6 py-10 sm:px-10"
+      >
+        <span className="flex size-14 flex-none items-center justify-center rounded-full bg-green-100 text-green-800">
+          <Check className="size-6.5" strokeWidth={2.4} aria-hidden="true" />
+        </span>
+        <div className="flex-[1_1_420px]">
+          <h2 className="font-heading text-2xl font-semibold">Thanks — your box is pending review</h2>
+          <p className="mt-2 leading-relaxed text-muted-foreground">
+            Once approved, it appears in the collection. Help others find it: share APVID.COM
+            with your audience.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/"
+            className="inline-flex h-11 items-center rounded-xl bg-foreground px-4 font-semibold text-background hover:opacity-85"
+          >
+            Browse the collection
+          </Link>
+          <button
+            type="button"
+            onClick={reset}
+            className="h-11 rounded-xl border px-4 font-semibold hover:bg-muted"
+          >
+            Add another box
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const displayDomain = url.replace(/^https?:\/\//, "") || "yourwebsite.com";
+
+  return (
+    <div className="mt-10 flex flex-wrap items-start gap-8">
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex min-w-0 flex-[999_1_520px] flex-col gap-6 rounded-2xl border bg-card p-6 sm:p-8"
+      >
+        <div>
+          <span id={`${ids}-banner-label`} className="mb-2 block text-[15px] font-semibold">
+            Banner image
+          </span>
+          <label
+            htmlFor={`${ids}-banner`}
+            className={cn(
+              "flex aspect-[16/6] cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border-[1.5px] border-dashed border-neutral-400 bg-muted/40 p-4 text-center transition-colors hover:bg-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand",
+              errors.banner && "border-destructive",
+            )}
+          >
+            <span className="flex size-11 items-center justify-center rounded-xl bg-muted">
+              <Upload className="size-5.5" aria-hidden="true" />
+            </span>
+            <span className="text-[15px]">
+              {file ? (
+                <>
+                  <strong className="font-semibold">{file.name}</strong> — click to change
+                </>
+              ) : (
+                <>
+                  <strong className="font-semibold">Click to upload</strong> a banner
+                </>
+              )}
+            </span>
+            <span className="text-[13px] text-muted-foreground">
+              JPEG, PNG or WebP · up to {MAX_UPLOAD_MB} MB · shown at 16:9
+            </span>
+            <input
+              id={`${ids}-banner`}
+              type="file"
+              accept={ACCEPTED_TYPES.join(",")}
+              aria-labelledby={`${ids}-banner-label`}
+              aria-invalid={!!errors.banner}
+              aria-describedby={errors.banner ? `${ids}-banner-error` : undefined}
+              onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
+              className="sr-only"
+            />
+          </label>
+          <FieldError id={`${ids}-banner-error`} message={errors.banner} />
+        </div>
+
+        <div>
+          <label htmlFor={`${ids}-name`} className="mb-2 block text-[15px] font-semibold">
+            Name
+          </label>
+          <input
+            id={`${ids}-name`}
+            type="text"
+            maxLength={60}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="e.g. Frameforge"
+            aria-invalid={!!errors.name}
+            aria-describedby={`${ids}-name-hint${errors.name ? ` ${ids}-name-error` : ""}`}
+            className={inputClass}
+          />
+          <p id={`${ids}-name-hint`} className="mt-1.5 text-[13px] text-muted-foreground">
+            Your tool, studio or channel name. Up to 60 characters.
+          </p>
+          <FieldError id={`${ids}-name-error`} message={errors.name} />
+        </div>
+
+        <div>
+          <label htmlFor={`${ids}-url`} className="mb-2 block text-[15px] font-semibold">
+            Website URL
+          </label>
+          <input
+            id={`${ids}-url`}
+            type="url"
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://"
+            aria-invalid={!!errors.url}
+            aria-describedby={errors.url ? `${ids}-url-error` : undefined}
+            className={inputClass}
+          />
+          <FieldError id={`${ids}-url-error`} message={errors.url} />
+        </div>
+
+        {/* Honeypot: hidden from people, bots tend to fill it. */}
+        <div aria-hidden="true" className="absolute -left-[10000px] size-px overflow-hidden">
+          <label htmlFor={`${ids}-company`}>Company</label>
+          <input id={`${ids}-company`} name="company" type="text" tabIndex={-1} autoComplete="off" />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+          <p className="max-w-90 text-[13px] text-muted-foreground">
+            By submitting, you confirm you may share this banner and link publicly.
+          </p>
+          <button
+            type="submit"
+            className="h-12 rounded-xl bg-foreground px-6 font-semibold text-background transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            Submit for review
+          </button>
+        </div>
+      </form>
+
+      <aside aria-label="Preview" className="flex flex-[1_1_300px] flex-col gap-5">
+        <div>
+          <p className="mb-2.5 text-[13px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+            Live preview
+          </p>
+          <div className="overflow-hidden rounded-2xl border bg-card">
+            {previewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local blob preview
+              <img src={previewUrl} alt="" className="aspect-video w-full object-cover" />
+            ) : (
+              <BoxBanner name={name || "Your box"} className="flex items-center justify-center">
+                <span className="text-sm text-muted-foreground">Your banner appears here</span>
+              </BoxBanner>
+            )}
+            <div className="px-4 pt-3.5 pb-4">
+              <div className="font-semibold">{name || "Your box name"}</div>
+              <div className="mt-0.5 truncate text-sm text-muted-foreground">{displayDomain}</div>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-2xl border bg-card p-5">
+          <h2 className="mb-3 font-semibold">What happens next</h2>
+          <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground">
+            <li>We review your box, usually within a few days.</li>
+            <li>Approved boxes join the collection.</li>
+            <li>Your rank grows with every verified visitor click.</li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  );
+}
