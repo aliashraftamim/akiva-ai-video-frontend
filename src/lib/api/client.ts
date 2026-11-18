@@ -158,7 +158,7 @@ export const api = {
 
   // Auth
   login: (input: LoginInput) =>
-    request<void>("/auth/login", { ...admin, method: "POST", body: input }),
+    request<AdminUser>("/auth/login", { ...admin, method: "POST", body: input }),
 
   logout: () => request<void>("/auth/logout", { ...admin, method: "POST" }),
 
