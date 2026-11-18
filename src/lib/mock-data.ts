@@ -1,5 +1,5 @@
 // Placeholder data used until the backend API (T5, T9) is ready.
-// Replace these imports with calls to the typed API client in T11–T14.
+// Replace these imports with calls to `api` from "@/lib/api" in T12–T14.
 
 export type Box = {
   id: string;
