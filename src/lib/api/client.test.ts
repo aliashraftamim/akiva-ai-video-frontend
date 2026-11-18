@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, apiBaseUrl, apiUrl, ApiError, DEFAULT_API_URL, isApiError } from "./client";
+import { api, apiBaseUrl, apiUrl, ApiError, assetUrl, DEFAULT_API_URL, isApiError } from "./client";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -54,6 +54,17 @@ describe("apiBaseUrl / apiUrl", () => {
 
   it("builds the click-tracking href for a box", () => {
     expect(api.boxHref("abc/1")).toBe("https://apvid.test/api/go/abc%2F1");
+  });
+});
+
+describe("assetUrl", () => {
+  it("prefixes a root-relative upload path with the API origin, not the /api prefix", () => {
+    expect(assetUrl("/uploads/banner.webp")).toBe("https://apvid.test/uploads/banner.webp");
+    expect(assetUrl("uploads/banner.webp")).toBe("https://apvid.test/uploads/banner.webp");
+  });
+
+  it("leaves absolute URLs unchanged", () => {
+    expect(assetUrl("https://cdn.test/a.webp")).toBe("https://cdn.test/a.webp");
   });
 });
 

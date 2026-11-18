@@ -1,12 +1,43 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { BoxDirectory } from "@/components/box-directory";
-import { boxes } from "@/lib/mock-data";
+import { BoxDirectorySkeleton } from "@/components/box-directory";
+import { BoxResults } from "@/components/box-results";
+import { BoxSearch, BoxSearchFallback } from "@/components/box-search";
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <main>
-      <BoxDirectory boxes={boxes} />
+      <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-8 px-4 pt-12 pb-8 sm:px-6 sm:pt-14">
+        <div className="max-w-180 flex-[1_1_520px]">
+          <p className="mb-3.5 text-[13px] font-semibold tracking-[0.08em] text-brand uppercase">
+            The central repository for AI video
+          </p>
+          <h1 className="font-heading text-4xl leading-[1.05] font-semibold tracking-tight sm:text-[52px]">
+            Every AI video tool and creator, in one collection.
+          </h1>
+          <p className="mt-4.5 max-w-150 text-lg leading-relaxed text-muted-foreground">
+            Browse the collection, ranked by real visitor clicks. Click any box to open its
+            site in a new tab.
+          </p>
+          <Link
+            href="/submit"
+            className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-foreground px-5 font-semibold text-background transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            Add Your Box
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+        <Suspense fallback={<BoxSearchFallback />}>
+          <BoxSearch />
+        </Suspense>
+      </div>
+
+      <section aria-labelledby="collection-title" className="mx-auto w-full max-w-7xl px-4 pb-18 sm:px-6">
+        <Suspense fallback={<BoxDirectorySkeleton />}>
+          <BoxResults searchParams={searchParams} />
+        </Suspense>
+      </section>
 
       <section className="bg-neutral-950 text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-8 px-4 py-16 sm:px-6">

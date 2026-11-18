@@ -16,6 +16,7 @@ export type PublicBox = {
   id: string;
   name: string;
   slug: string;
+  /** Root-relative path served by the API (`/uploads/...`); prefix with the API origin. */
   bannerUrl: string;
   clickCount: number;
 };

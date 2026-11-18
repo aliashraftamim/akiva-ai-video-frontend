@@ -1,5 +1,6 @@
-// Placeholder data used until the backend API (T5, T9) is ready.
-// Replace these imports with calls to `api` from "@/lib/api" in T12–T14.
+// Placeholder data used until the backend API (T8, T9, T10) is ready.
+// The homepage already uses the API (T12); the admin screens and articles still read
+// from here. Replace these imports with calls to `api` from "@/lib/api" in T14–T18.
 
 export type Box = {
   id: string;
@@ -78,17 +79,4 @@ export function getArticle(slug: string) {
   return articles.find((article) => article.slug === slug);
 }
 
-const numberFormat = new Intl.NumberFormat("en-US");
-
-export function formatCount(value: number) {
-  return numberFormat.format(value);
-}
-
-export function formatDate(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
+export { formatCount, formatDate } from "./format";

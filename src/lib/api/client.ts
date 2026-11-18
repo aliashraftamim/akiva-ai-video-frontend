@@ -29,6 +29,16 @@ export function apiBaseUrl(): string {
   return value.replace(/\/+$/, "");
 }
 
+/**
+ * Absolute URL for a root-relative path the API serves outside `/api`, such as a
+ * box's `bannerUrl` (`/uploads/...`). Absolute URLs pass through unchanged.
+ */
+export function assetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const origin = new URL(apiBaseUrl()).origin;
+  return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 type QueryValue = string | number | boolean | undefined | null;
 
 export function apiUrl(path: string, query?: Record<string, QueryValue>): string {
