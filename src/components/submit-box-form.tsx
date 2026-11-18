@@ -6,7 +6,9 @@ import { AlertCircle, Check, Upload } from "lucide-react";
 import { BoxBanner } from "@/components/box-card";
 import { cn } from "@/lib/utils";
 
+// Same limits as POST /api/boxes (backend box.dto.ts and upload-banner.ts).
 const MAX_UPLOAD_MB = 5;
+const MAX_NAME_LENGTH = 80;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 type Errors = Partial<Record<"banner" | "name" | "url", string>>;
@@ -19,7 +21,8 @@ function validate(name: string, url: string, file: File | null): Errors {
     errors.banner = `The image must be ${MAX_UPLOAD_MB} MB or smaller.`;
 
   if (!name.trim()) errors.name = "Enter a name.";
-  else if (name.trim().length > 60) errors.name = "Keep the name under 60 characters.";
+  else if (name.trim().length > MAX_NAME_LENGTH)
+    errors.name = `Keep the name under ${MAX_NAME_LENGTH} characters.`;
 
   try {
     const parsed = new URL(url);
@@ -174,7 +177,7 @@ export function SubmitBoxForm() {
           <input
             id={`${ids}-name`}
             type="text"
-            maxLength={60}
+            maxLength={MAX_NAME_LENGTH}
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="e.g. Frameforge"
@@ -183,7 +186,7 @@ export function SubmitBoxForm() {
             className={inputClass}
           />
           <p id={`${ids}-name-hint`} className="mt-1.5 text-[13px] text-muted-foreground">
-            Your tool, studio or channel name. Up to 60 characters.
+            Your tool, studio or channel name. Up to {MAX_NAME_LENGTH} characters.
           </p>
           <FieldError id={`${ids}-name-error`} message={errors.name} />
         </div>
