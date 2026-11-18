@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Play, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const navItems = [
   { href: "/", label: "Home" },
@@ -47,6 +48,8 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
+
+        <ThemeToggle className="-mr-2 sm:mr-0" />
 
         <Link
           href="/submit"

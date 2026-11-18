@@ -1,0 +1,96 @@
+// Types for the API contract in project-docs/04-architecture/api-spec.yaml.
+// Keep this file in sync with that spec: a change to one changes the other.
+
+export type ApiErrorBody = {
+  message: string;
+  /** zod `flatten()` output, only on 400 responses. */
+  errors?: {
+    formErrors?: string[];
+    fieldErrors?: Record<string, string[] | undefined>;
+  };
+};
+
+export type BoxStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export type PublicBox = {
+  id: string;
+  name: string;
+  slug: string;
+  bannerUrl: string;
+  clickCount: number;
+};
+
+export type AdminBox = PublicBox & {
+  websiteUrl: string;
+  status: BoxStatus;
+  createdAt: string;
+};
+
+export type ArticleSummary = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  /** ISO date-time; null means draft (admin lists only). */
+  publishedAt: string | null;
+};
+
+export type Article = ArticleSummary & {
+  /** Markdown. */
+  content: string;
+  sourceUrl: string | null;
+};
+
+export type ArticleInput = {
+  title: string;
+  content: string;
+  excerpt?: string;
+  sourceUrl?: string;
+  published?: boolean;
+};
+
+export type Paged<T> = {
+  page: number;
+  pageSize: number;
+  total: number;
+  items: T[];
+};
+
+export type PageQuery = {
+  page?: number;
+  /** 1–50, default 24. */
+  pageSize?: number;
+};
+
+export type BoxQuery = PageQuery & { q?: string };
+
+export type AdminBoxQuery = PageQuery & { status?: BoxStatus };
+
+export type BoxSubmission = {
+  name: string;
+  websiteUrl: string;
+  banner: Blob;
+  /** Honeypot: real visitors leave it empty. */
+  website?: string;
+};
+
+export type AdminBoxUpdate = Partial<Pick<AdminBox, "status" | "name" | "websiteUrl">>;
+
+export type LoginInput = { email: string; password: string };
+
+export type AdminUser = { id: string; email: string };
+
+export type AdminStats = {
+  totals: {
+    boxes: number;
+    approved: number;
+    pending: number;
+    articles: number;
+    clicks: number;
+  };
+  topBoxes: PublicBox[];
+  /** One entry per day for the last 30 days; `date` is YYYY-MM-DD. */
+  clicksPerDay: { date: string; count: number }[];
+};
+
+export type Health = { status: "ok"; uptime: number };
