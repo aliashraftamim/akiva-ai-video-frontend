@@ -1,6 +1,7 @@
 import { BoxDirectory, parseDirectoryParams } from "@/components/box-directory";
 import { BoxDirectoryError } from "@/components/box-directory-error";
-import { api, isApiError, type Paged, type PublicBox } from "@/lib/api";
+import { api, type Paged, type PublicBox } from "@/lib/api";
+import { loadErrorMessage } from "@/lib/load-error-message";
 
 /** Boxes per page; a multiple of 2, 3 and 4 so the grid rows fill up. */
 export const DIRECTORY_PAGE_SIZE = 24;
@@ -16,11 +17,7 @@ export async function BoxResults({ searchParams }: Props) {
     result = await api.listBoxes({ q: q || undefined, page, pageSize: DIRECTORY_PAGE_SIZE });
   } catch (error) {
     console.error("Failed to load boxes", error);
-    const message =
-      isApiError(error) && error.isRateLimited
-        ? "Too many requests right now. Wait a moment and try again."
-        : "Something went wrong on our side. Please try again.";
-    return <BoxDirectoryError message={message} />;
+    return <BoxDirectoryError message={loadErrorMessage(error)} />;
   }
 
   return <BoxDirectory result={result} q={q} />;

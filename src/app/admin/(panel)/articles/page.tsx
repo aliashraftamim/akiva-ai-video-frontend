@@ -1,10 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { AdminArticleResults, AdminArticleResultsSkeleton } from "@/components/admin/admin-article-loaders";
 import { AdminPageHeader } from "@/components/admin/page-header";
-import { ArticleList } from "@/components/admin/article-list";
 import { primaryButtonClass } from "@/components/admin/styles";
-import { adminArticles } from "@/lib/mock-admin";
 
 export const metadata: Metadata = { title: "Articles" };
 
@@ -21,7 +21,9 @@ export default function AdminArticlesPage() {
           </Link>
         }
       />
-      <ArticleList initialArticles={adminArticles} />
+      <Suspense fallback={<AdminArticleResultsSkeleton />}>
+        <AdminArticleResults />
+      </Suspense>
     </main>
   );
 }

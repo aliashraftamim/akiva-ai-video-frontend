@@ -1,6 +1,6 @@
 // Placeholder data used until the backend API (T8, T9, T10) is ready.
-// The homepage already uses the API (T12); the admin screens and articles still read
-// from here. Replace these imports with calls to `api` from "@/lib/api" in T14–T18.
+// The homepage (T12) and public articles pages (T14) already use the API; only the
+// admin screens still read from here. Replace these imports with `api` calls in T15–T18.
 
 export type Box = {
   id: string;

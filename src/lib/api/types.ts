@@ -65,7 +65,11 @@ export type PageQuery = {
 
 export type BoxQuery = PageQuery & { q?: string };
 
-export type AdminBoxQuery = PageQuery & { status?: BoxStatus };
+/** `q` matches the name or the link. */
+export type AdminBoxQuery = PageQuery & { status?: BoxStatus; q?: string };
+
+/** `counts`: boxes per status for the same search, ignoring the status filter. */
+export type AdminBoxPage = Paged<AdminBox> & { counts: Record<BoxStatus, number> };
 
 export type BoxSubmission = {
   name: string;

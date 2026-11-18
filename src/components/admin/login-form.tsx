@@ -1,26 +1,63 @@
 "use client";
 
-import { useActionState, useId } from "react";
-import { useSearchParams } from "next/navigation";
+import { useId, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
-import { login, type LoginState } from "@/app/admin/actions";
+import { api } from "@/lib/api";
+import { loginErrorMessage, safeAdminPath } from "@/lib/admin-session";
 import { adminInputClass } from "@/components/admin/styles";
+
+// Dev-only prefill from frontend/.env.local; the branch is dropped from production builds.
+const devDefaults =
+  process.env.NODE_ENV === "development"
+    ? {
+        email: process.env.NEXT_PUBLIC_DEV_ADMIN_EMAIL,
+        password: process.env.NEXT_PUBLIC_DEV_ADMIN_PASSWORD,
+      }
+    : {};
 
 export function LoginForm() {
   const ids = useId();
-  const next = useSearchParams().get("next") ?? "";
-  const [state, formAction, pending] = useActionState<LoginState, FormData>(login, {});
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    if (!email || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
+
+    setPending(true);
+    setError(undefined);
+    try {
+      // The API sets the httpOnly apvid_token cookie; src/proxy.ts sees it on the next request.
+      await api.login({ email, password });
+    } catch (err) {
+      setError(loginErrorMessage(err));
+      setPending(false);
+      return;
+    }
+    // Stay pending while the admin panel loads.
+    router.replace(safeAdminPath(next));
+    router.refresh();
+  }
 
   return (
-    <form action={formAction} className="mt-8 flex flex-col gap-5">
-      <input type="hidden" name="next" value={next} />
-      {state.error && (
+    <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-5">
+      {error && (
         <p
           role="alert"
           className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3.5 py-3 text-sm text-destructive"
         >
           <AlertCircle className="size-4 flex-none" aria-hidden="true" />
-          {state.error}
+          {error}
         </p>
       )}
       <div>
@@ -32,6 +69,7 @@ export function LoginForm() {
           name="email"
           type="email"
           autoComplete="username"
+          defaultValue={devDefaults.email}
           required
           className={adminInputClass}
         />
@@ -45,6 +83,7 @@ export function LoginForm() {
           name="password"
           type="password"
           autoComplete="current-password"
+          defaultValue={devDefaults.password}
           required
           className={adminInputClass}
         />

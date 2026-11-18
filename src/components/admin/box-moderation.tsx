@@ -1,73 +1,147 @@
 "use client";
 
-import { useId, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, ExternalLink, Pencil, Search, Trash2, X } from "lucide-react";
-import { BoxBanner } from "@/components/box-card";
+import { useEffect, useId, useState, useTransition } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Check, ExternalLink, LoaderCircle, Pencil, Search, Trash2, X } from "lucide-react";
+import { clearSession } from "@/app/admin/actions";
+import {
+  moderationHref,
+  STATUS_FILTERS,
+  type ModerationParams,
+  type StatusFilter,
+} from "@/components/admin/box-moderation-params";
 import { StatusBadge } from "@/components/admin/page-header";
 import { adminInputClass, primaryButtonClass, secondaryButtonClass } from "@/components/admin/styles";
-import type { AdminBox, BoxStatus } from "@/lib/mock-admin";
-import { formatCount, formatDate } from "@/lib/mock-data";
+import { BoxBanner } from "@/components/box-card";
+import { MAX_QUERY_LENGTH } from "@/components/box-directory";
+import { SEARCH_DEBOUNCE_MS } from "@/components/box-search";
+import { api, assetUrl, isApiError, type AdminBox, type AdminBoxPage, type BoxStatus } from "@/lib/api";
+import { boxNameError, boxUrlError, displayUrl, MAX_BOX_NAME_LENGTH } from "@/lib/box-validation";
+import { formatCount, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Filter = BoxStatus | "ALL";
+type EditErrors = { name?: string; url?: string; form?: string };
 
-const filters: { value: Filter; label: string }[] = [
-  { value: "PENDING", label: "Pending" },
-  { value: "APPROVED", label: "Approved" },
-  { value: "REJECTED", label: "Rejected" },
-  { value: "ALL", label: "All" },
-];
-
-function parseFilter(value: string | null): Filter {
-  return filters.some((filter) => filter.value === value) ? (value as Filter) : "PENDING";
+/** Message for a failed admin action; field errors only come from an edit. */
+function describeFailure(error: unknown, box: AdminBox): EditErrors {
+  if (!isApiError(error)) return { form: "Something went wrong. Try again." };
+  if (error.status === 0) return { form: error.message };
+  if (error.isNotFound) return { form: `${box.name} no longer exists. The list has been refreshed.` };
+  if (error.isRateLimited) return { form: "Too many requests right now. Wait a moment and try again." };
+  if (error.status === 400) {
+    const { name, websiteUrl } = error.fieldErrors;
+    if (name?.[0] || websiteUrl?.[0]) return { name: name?.[0], url: websiteUrl?.[0] };
+    return { form: "The change was not accepted. Check the fields and try again." };
+  }
+  return { form: "The server could not save the change. Try again in a moment." };
 }
 
-export function BoxModeration({ initialBoxes }: { initialBoxes: AdminBox[] }) {
+export function BoxModeration({ result, params }: { result: AdminBoxPage; params: ModerationParams }) {
   const router = useRouter();
   const pathname = usePathname();
-  const filter = parseFilter(useSearchParams().get("status"));
-  const [boxes, setBoxes] = useState(initialBoxes);
-  const [query, setQuery] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+
+  // Local copy so an action shows at once; a new result from the server replaces it.
+  const [boxes, setBoxes] = useState(result.items);
+  const [shownResult, setShownResult] = useState(result);
+  if (result !== shownResult) {
+    setShownResult(result);
+    setBoxes(result.items);
+  }
+
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [error, setError] = useState("");
 
-  const counts = Object.fromEntries(
-    filters.map(({ value }) => [
-      value,
-      value === "ALL" ? boxes.length : boxes.filter((box) => box.status === value).length,
-    ]),
-  ) as Record<Filter, number>;
+  const counts: Record<StatusFilter, number> = {
+    ...result.counts,
+    ALL: result.counts.PENDING + result.counts.APPROVED + result.counts.REJECTED,
+  };
+  const { status: filter, q } = params;
+  const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
-  const needle = query.trim().toLowerCase();
-  const visible = boxes.filter(
-    (box) =>
-      (filter === "ALL" || box.status === filter) &&
-      (!needle || box.name.toLowerCase().includes(needle) || box.domain.toLowerCase().includes(needle)),
-  );
-
-  function selectFilter(next: Filter) {
-    router.replace(`${pathname}?status=${next}`, { scroll: false });
+  function navigate(next: Partial<ModerationParams>) {
+    router.replace(moderationHref({ ...params, page: 1, ...next }), { scroll: false });
   }
 
-  // TODO(T16): replace the local updates below with PATCH/DELETE /api/admin/boxes/:id (T8).
+  /** Runs one API action; returns the failure (if any) so an edit can show field errors. */
+  async function run(box: AdminBox, action: () => Promise<void>): Promise<EditErrors | null> {
+    setBusyId(box.id);
+    setError("");
+    try {
+      await action();
+      // Counts, other pages and the nav badge come from the server.
+      startRefresh(() => router.refresh());
+      return null;
+    } catch (failure) {
+      if (isApiError(failure) && failure.isUnauthorized) {
+        await clearSession(pathname + window.location.search);
+        return null;
+      }
+      const errors = describeFailure(failure, box);
+      if (errors.form) setError(errors.form);
+      if (isApiError(failure) && failure.isNotFound) startRefresh(() => router.refresh());
+      return errors;
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function replaceBox(updated: AdminBox) {
+    setBoxes((current) =>
+      // A box that leaves the current tab drops out of the list.
+      filter !== "ALL" && updated.status !== filter
+        ? current.filter((item) => item.id !== updated.id)
+        : current.map((item) => (item.id === updated.id ? updated : item)),
+    );
+  }
+
   function setStatus(box: AdminBox, status: BoxStatus) {
-    setBoxes((current) => current.map((item) => (item.id === box.id ? { ...item, status } : item)));
-    setAnnouncement(`${box.name} ${status === "APPROVED" ? "approved" : "rejected"}.`);
+    return run(box, async () => {
+      replaceBox(await api.admin.updateBox(box.id, { status }));
+      setAnnouncement(`${box.name} ${status === "APPROVED" ? "approved" : "rejected"}.`);
+    });
   }
 
-  function saveEdit(id: string, name: string, url: string) {
-    const domain = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    setBoxes((current) => current.map((item) => (item.id === id ? { ...item, name, url, domain } : item)));
-    setEditingId(null);
-    setAnnouncement(`${name} saved.`);
+  function saveEdit(box: AdminBox, name: string, websiteUrl: string) {
+    return run(box, async () => {
+      replaceBox(await api.admin.updateBox(box.id, { name, websiteUrl }));
+      setEditingId(null);
+      setAnnouncement(`${name} saved.`);
+    });
   }
 
   function remove(box: AdminBox) {
-    setBoxes((current) => current.filter((item) => item.id !== box.id));
-    setConfirmDeleteId(null);
-    setAnnouncement(`${box.name} deleted.`);
+    return run(box, async () => {
+      await api.admin.deleteBox(box.id);
+      setBoxes((current) => current.filter((item) => item.id !== box.id));
+      setConfirmDeleteId(null);
+      setAnnouncement(`${box.name} deleted.`);
+    });
+  }
+
+  let emptyMessage: React.ReactNode = null;
+  if (result.total === 0) {
+    emptyMessage = q
+      ? `No boxes match “${q}”.`
+      : filter === "PENDING"
+        ? "The queue is empty. New submissions appear here."
+        : "No boxes with this status.";
+  } else if (boxes.length === 0) {
+    emptyMessage =
+      result.items.length === 0 ? (
+        <>
+          This page is empty.{" "}
+          <Link href={moderationHref({ ...params, page: 1 })} className="font-semibold underline">
+            Go to the first page
+          </Link>
+        </>
+      ) : (
+        "Every box on this page has been handled."
+      );
   }
 
   return (
@@ -78,194 +152,299 @@ export function BoxModeration({ initialBoxes }: { initialBoxes: AdminBox[] }) {
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div role="tablist" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1">
-          {filters.map(({ value, label }) => (
+          {STATUS_FILTERS.map(({ value, label }) => (
             <button
               key={value}
               type="button"
               role="tab"
               aria-selected={filter === value}
-              onClick={() => selectFilter(value)}
+              onClick={() => navigate({ status: value })}
               className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand",
                 filter === value && "bg-foreground text-background hover:text-background",
               )}
             >
               {label}
-              <span className="tabular-nums opacity-70">{counts[value]}</span>
+              <span className="tabular-nums opacity-70">{formatCount(counts[value])}</span>
             </button>
           ))}
         </div>
-        <label className="relative w-full sm:w-72">
-          <span className="sr-only">Search boxes</span>
-          <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by name or domain"
-            className={cn(adminInputClass, "pl-10")}
-          />
-        </label>
+        <ModerationSearch status={filter} q={q} pending={refreshing} />
       </div>
 
+      {error && (
+        <p role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
       <div className="mt-5 overflow-hidden rounded-2xl border bg-card">
-        {visible.length === 0 ? (
-          <p className="px-6 py-16 text-center text-muted-foreground">
-            {filter === "PENDING" && !needle
-              ? "The queue is empty. New submissions appear here."
-              : "No boxes match this filter."}
-          </p>
+        {emptyMessage ? (
+          <p className="px-6 py-16 text-center text-muted-foreground">{emptyMessage}</p>
         ) : (
           <ul className="divide-y">
-            {visible.map((box) => (
-              <li key={box.id} className="px-4 py-4 sm:px-5">
-                {editingId === box.id ? (
-                  <EditRow box={box} onCancel={() => setEditingId(null)} onSave={saveEdit} />
-                ) : (
-                  <div className="flex flex-wrap items-center gap-4">
-                    <BoxBanner name={box.name} banner={box.banner} compact className="w-28 flex-none rounded-lg" />
-                    <div className="min-w-0 flex-[1_1_200px]">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold">{box.name}</p>
-                        <StatusBadge status={box.status} />
+            {boxes.map((box) => {
+              const busy = busyId === box.id;
+              return (
+                <li key={box.id} className="px-4 py-4 sm:px-5" aria-busy={busy || undefined}>
+                  {editingId === box.id ? (
+                    <EditRow
+                      box={box}
+                      busy={busy}
+                      onCancel={() => setEditingId(null)}
+                      onSave={(name, url) => saveEdit(box, name, url)}
+                    />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-4">
+                      <BoxBanner name={box.name} src={assetUrl(box.bannerUrl)} compact className="w-28 flex-none rounded-lg" />
+                      <div className="min-w-0 flex-[1_1_200px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold">{box.name}</p>
+                          <StatusBadge status={box.status} />
+                        </div>
+                        <a
+                          href={box.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-0.5 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                        >
+                          <span className="truncate">{displayUrl(box.websiteUrl)}</span>
+                          <ExternalLink className="size-3.5 flex-none" aria-hidden="true" />
+                        </a>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Submitted {formatDate(box.createdAt)}
+                          {box.status === "APPROVED" && ` · ${formatCount(box.clickCount)} clicks`}
+                        </p>
                       </div>
-                      <a
-                        href={box.url}
-                        target="_blank"
-                        rel="noopener"
-                        className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-sm text-muted-foreground hover:text-foreground"
-                      >
-                        {box.domain}
-                        <ExternalLink className="size-3.5 flex-none" aria-hidden="true" />
-                      </a>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Submitted {formatDate(box.createdAt)}
-                        {box.status === "APPROVED" && ` · ${formatCount(box.clickCount)} clicks`}
-                      </p>
-                    </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {confirmDeleteId === box.id ? (
-                        <>
-                          <span className="self-center text-sm">Delete {box.name}?</span>
-                          <button
-                            type="button"
-                            onClick={() => remove(box)}
-                            className="inline-flex h-10 items-center rounded-xl bg-destructive px-4 text-sm font-semibold text-white hover:opacity-90"
-                          >
-                            Delete
-                          </button>
-                          <button type="button" onClick={() => setConfirmDeleteId(null)} className={secondaryButtonClass}>
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          {box.status !== "APPROVED" && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {busy && <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />}
+                        {confirmDeleteId === box.id ? (
+                          <>
+                            <span className="text-sm">Delete {box.name}?</span>
                             <button
                               type="button"
-                              onClick={() => setStatus(box, "APPROVED")}
-                              aria-label={`Approve ${box.name}`}
-                              className={primaryButtonClass}
+                              disabled={busy}
+                              onClick={() => remove(box)}
+                              className="inline-flex h-10 items-center rounded-xl bg-destructive px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
                             >
-                              <Check className="size-4" aria-hidden="true" />
-                              Approve
+                              Delete
                             </button>
-                          )}
-                          {box.status !== "REJECTED" && (
                             <button
                               type="button"
-                              onClick={() => setStatus(box, "REJECTED")}
-                              aria-label={`Reject ${box.name}`}
+                              disabled={busy}
+                              onClick={() => setConfirmDeleteId(null)}
                               className={secondaryButtonClass}
                             >
-                              <X className="size-4" aria-hidden="true" />
-                              Reject
+                              Cancel
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setEditingId(box.id)}
-                            aria-label={`Edit ${box.name}`}
-                            className={cn(secondaryButtonClass, "w-10 px-0")}
-                          >
-                            <Pencil className="size-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(box.id)}
-                            aria-label={`Delete ${box.name}`}
-                            className={cn(secondaryButtonClass, "w-10 px-0 text-destructive")}
-                          >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                          </button>
-                        </>
-                      )}
+                          </>
+                        ) : (
+                          <>
+                            {box.status !== "APPROVED" && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setStatus(box, "APPROVED")}
+                                aria-label={`Approve ${box.name}`}
+                                className={cn(primaryButtonClass, "disabled:opacity-60")}
+                              >
+                                <Check className="size-4" aria-hidden="true" />
+                                Approve
+                              </button>
+                            )}
+                            {box.status !== "REJECTED" && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => setStatus(box, "REJECTED")}
+                                aria-label={`Reject ${box.name}`}
+                                className={cn(secondaryButtonClass, "disabled:opacity-60")}
+                              >
+                                <X className="size-4" aria-hidden="true" />
+                                Reject
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setEditingId(box.id)}
+                              aria-label={`Edit ${box.name}`}
+                              className={cn(secondaryButtonClass, "w-10 px-0 disabled:opacity-60")}
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setConfirmDeleteId(box.id)}
+                              aria-label={`Delete ${box.name}`}
+                              className={cn(secondaryButtonClass, "w-10 px-0 text-destructive disabled:opacity-60")}
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </li>
-            ))}
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
+
+      {totalPages > 1 && (
+        <nav aria-label="Pages" className="mt-6 flex items-center justify-between gap-4">
+          {params.page > 1 ? (
+            <Link
+              href={moderationHref({ ...params, page: Math.min(params.page - 1, totalPages) })}
+              className={secondaryButtonClass}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <p className="text-sm text-muted-foreground" aria-current="page">
+            Page {formatCount(params.page)} of {formatCount(totalPages)}
+          </p>
+          {params.page < totalPages ? (
+            <Link href={moderationHref({ ...params, page: params.page + 1 })} className={secondaryButtonClass}>
+              Next
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </div>
+  );
+}
+
+/** Search box that updates `?q=` a moment after typing stops; a new search starts on page 1. */
+function ModerationSearch({ status, q, pending }: { status: StatusFilter; q: string; pending: boolean }) {
+  const router = useRouter();
+  const [value, setValue] = useState(q);
+  const [seenQ, setSeenQ] = useState(q);
+  // Back/forward or a tab change can set a new query in the URL: show it in the box.
+  if (q !== seenQ) {
+    setSeenQ(q);
+    setValue(q);
+  }
+
+  const query = value.trim();
+  useEffect(() => {
+    if (query === q) return;
+    const timer = setTimeout(
+      () => router.replace(moderationHref({ status, q: query, page: 1 }), { scroll: false }),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [query, q, status, router]);
+
+  return (
+    <form role="search" onSubmit={(event) => event.preventDefault()} className="relative w-full sm:w-72">
+      <label>
+        <span className="sr-only">Search boxes</span>
+        {pending ? (
+          <LoaderCircle
+            className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+            aria-hidden="true"
+          />
+        ) : (
+          <Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        )}
+        <input
+          type="search"
+          value={value}
+          maxLength={MAX_QUERY_LENGTH}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="Search by name or link"
+          className={cn(adminInputClass, "pl-10")}
+        />
+      </label>
+    </form>
   );
 }
 
 function EditRow({
   box,
+  busy,
   onCancel,
   onSave,
 }: {
   box: AdminBox;
+  busy: boolean;
   onCancel: () => void;
-  onSave: (id: string, name: string, url: string) => void;
+  onSave: (name: string, url: string) => Promise<EditErrors | null>;
 }) {
   const ids = useId();
   const [name, setName] = useState(box.name);
-  const [url, setUrl] = useState(box.url);
-  const [error, setError] = useState("");
+  const [url, setUrl] = useState(box.websiteUrl);
+  const [errors, setErrors] = useState<EditErrors>({});
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!name.trim() || name.trim().length > 80) return setError("Name must be 1–80 characters.");
-    try {
-      const parsed = new URL(url);
-      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
-    } catch {
-      return setError("Enter a full link starting with https://");
-    }
-    onSave(box.id, name.trim(), url.trim());
+    const local = { name: boxNameError(name), url: boxUrlError(url) };
+    if (local.name || local.url) return setErrors(local);
+    setErrors({});
+    const failure = await onSave(name.trim(), url.trim());
+    // A form-wide failure is shown above the list.
+    if (failure && (failure.name || failure.url)) setErrors({ name: failure.name, url: failure.url });
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-wrap items-end gap-3">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-wrap items-start gap-3">
       <div className="flex-[1_1_200px]">
         <label htmlFor={`${ids}-name`} className="mb-1.5 block text-sm font-semibold">
           Name
         </label>
-        <input id={`${ids}-name`} value={name} onChange={(event) => setName(event.target.value)} className={adminInputClass} />
+        <input
+          id={`${ids}-name`}
+          value={name}
+          maxLength={MAX_BOX_NAME_LENGTH}
+          aria-invalid={errors.name ? true : undefined}
+          aria-describedby={errors.name ? `${ids}-name-error` : undefined}
+          onChange={(event) => setName(event.target.value)}
+          className={adminInputClass}
+        />
+        {errors.name && (
+          <p id={`${ids}-name-error`} className="mt-1.5 text-sm text-destructive">
+            {errors.name}
+          </p>
+        )}
       </div>
       <div className="flex-[2_1_260px]">
         <label htmlFor={`${ids}-url`} className="mb-1.5 block text-sm font-semibold">
           Website URL
         </label>
-        <input id={`${ids}-url`} type="url" value={url} onChange={(event) => setUrl(event.target.value)} className={adminInputClass} />
+        <input
+          id={`${ids}-url`}
+          type="url"
+          value={url}
+          aria-invalid={errors.url ? true : undefined}
+          aria-describedby={errors.url ? `${ids}-url-error` : undefined}
+          onChange={(event) => setUrl(event.target.value)}
+          className={adminInputClass}
+        />
+        {errors.url && (
+          <p id={`${ids}-url-error`} className="mt-1.5 text-sm text-destructive">
+            {errors.url}
+          </p>
+        )}
       </div>
-      <div className="flex gap-2">
-        <button type="submit" className={cn(primaryButtonClass, "h-11")}>
-          Save
+      <div className="flex gap-2 sm:mt-6.5">
+        <button type="submit" disabled={busy} className={cn(primaryButtonClass, "h-11 disabled:opacity-60")}>
+          {busy ? "Saving…" : "Save"}
         </button>
-        <button type="button" onClick={onCancel} className={cn(secondaryButtonClass, "h-11")}>
+        <button type="button" disabled={busy} onClick={onCancel} className={cn(secondaryButtonClass, "h-11")}>
           Cancel
         </button>
       </div>
-      {error && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          {error}
-        </p>
-      )}
     </form>
   );
 }

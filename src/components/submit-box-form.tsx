@@ -4,14 +4,20 @@ import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, Upload } from "lucide-react";
 import { BoxBanner } from "@/components/box-card";
+import { api, isApiError } from "@/lib/api";
+import { boxNameError, boxUrlError, MAX_BOX_NAME_LENGTH as MAX_NAME_LENGTH } from "@/lib/box-validation";
 import { cn } from "@/lib/utils";
 
-// Same limits as POST /api/boxes (backend box.dto.ts and upload-banner.ts).
+// Same limits as POST /api/boxes (backend upload-banner.ts); name and link rules live in
+// box-validation.ts.
 const MAX_UPLOAD_MB = 5;
-const MAX_NAME_LENGTH = 80;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-type Errors = Partial<Record<"banner" | "name" | "url", string>>;
+type Field = "banner" | "name" | "url";
+type Errors = Partial<Record<Field, string>>;
+
+/** API field name → form field. */
+const API_FIELDS: Record<string, Field> = { banner: "banner", name: "name", websiteUrl: "url" };
 
 function validate(name: string, url: string, file: File | null): Errors {
   const errors: Errors = {};
@@ -20,17 +26,36 @@ function validate(name: string, url: string, file: File | null): Errors {
   else if (file.size > MAX_UPLOAD_MB * 1024 * 1024)
     errors.banner = `The image must be ${MAX_UPLOAD_MB} MB or smaller.`;
 
-  if (!name.trim()) errors.name = "Enter a name.";
-  else if (name.trim().length > MAX_NAME_LENGTH)
-    errors.name = `Keep the name under ${MAX_NAME_LENGTH} characters.`;
-
-  try {
-    const parsed = new URL(url);
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
-  } catch {
-    errors.url = "Enter a full link starting with https://";
-  }
+  const nameError = boxNameError(name);
+  if (nameError) errors.name = nameError;
+  const urlError = boxUrlError(url);
+  if (urlError) errors.url = urlError;
   return errors;
+}
+
+/** Turns a failed submission into field errors and/or a message for the whole form. */
+function describeFailure(error: unknown): { fields: Errors; form?: string } {
+  if (!isApiError(error)) return { fields: {}, form: "Something went wrong. Please try again." };
+
+  if (error.status === 413) {
+    return { fields: { banner: `The image must be ${MAX_UPLOAD_MB} MB or smaller.` } };
+  }
+  if (error.isRateLimited) {
+    return {
+      fields: {},
+      form: "You have submitted several boxes recently. Please try again in an hour.",
+    };
+  }
+
+  const fields: Errors = {};
+  for (const [apiField, messages] of Object.entries(error.fieldErrors)) {
+    const field = API_FIELDS[apiField];
+    if (field && messages?.[0]) fields[field] = messages[0];
+  }
+  if (Object.keys(fields).length > 0) return { fields };
+
+  if (error.status === 0) return { fields: {}, form: error.message };
+  return { fields: {}, form: "We could not accept this submission. Please try again later." };
 }
 
 function FieldError({ id, message }: { id: string; message?: string }) {
@@ -53,6 +78,8 @@ export function SubmitBoxForm() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
   // Release the last preview URL when the form unmounts.
@@ -67,13 +94,31 @@ export function SubmitBoxForm() {
     setPreviewUrl(next ? URL.createObjectURL(next) : null);
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     const nextErrors = validate(name, url, file);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
-    // TODO(T13): POST multipart form to /api/boxes once the backend is ready.
-    setDone(true);
+    setFormError(null);
+    if (Object.keys(nextErrors).length > 0 || !file) return;
+
+    const honeypot = new FormData(event.currentTarget).get("company");
+    setSubmitting(true);
+    try {
+      await api.submitBox({
+        name: name.trim(),
+        websiteUrl: url.trim(),
+        banner: file,
+        website: typeof honeypot === "string" ? honeypot : "",
+      });
+      setDone(true);
+    } catch (error) {
+      const failure = describeFailure(error);
+      setErrors(failure.fields);
+      setFormError(failure.form ?? null);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function reset() {
@@ -81,6 +126,7 @@ export function SubmitBoxForm() {
     setUrl("");
     selectFile(null);
     setErrors({});
+    setFormError(null);
     setDone(false);
   }
 
@@ -214,15 +260,27 @@ export function SubmitBoxForm() {
           <input id={`${ids}-company`} name="company" type="text" tabIndex={-1} autoComplete="off" />
         </div>
 
+        {formError && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          >
+            <AlertCircle className="mt-0.5 size-4 flex-none" aria-hidden="true" />
+            {formError}
+          </p>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
           <p className="max-w-90 text-[13px] text-muted-foreground">
             By submitting, you confirm you may share this banner and link publicly.
           </p>
           <button
             type="submit"
-            className="h-12 rounded-xl bg-foreground px-6 font-semibold text-background transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            disabled={submitting}
+            aria-busy={submitting}
+            className="h-12 rounded-xl bg-foreground px-6 font-semibold text-background transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-60"
           >
-            Submit for review
+            {submitting ? "Submitting…" : "Submit for review"}
           </button>
         </div>
       </form>

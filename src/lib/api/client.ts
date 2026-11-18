@@ -4,6 +4,7 @@
 
 import type {
   AdminBox,
+  AdminBoxPage,
   AdminBoxQuery,
   AdminBoxUpdate,
   AdminStats,
@@ -177,7 +178,7 @@ export const api = {
   // Admin
   admin: {
     listBoxes: (query: AdminBoxQuery = {}, init?: FetchOptions) =>
-      request<Paged<AdminBox>>("/admin/boxes", { ...init, ...admin, query }),
+      request<AdminBoxPage>("/admin/boxes", { ...init, ...admin, query }),
 
     updateBox: (id: string, update: AdminBoxUpdate) =>
       request<AdminBox>(`/admin/boxes/${encodeURIComponent(id)}`, {

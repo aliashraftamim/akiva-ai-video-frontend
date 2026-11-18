@@ -1,26 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import type { DailyClicks } from "@/lib/mock-admin";
-import { formatShortDate } from "@/lib/mock-admin";
-import { formatCount } from "@/lib/mock-data";
+import type { AdminStats } from "@/lib/api";
+import { formatCount, formatShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+export type DailyClicks = AdminStats["clicksPerDay"][number];
 
 const ranges = [7, 30] as const;
 
-function niceMax(value: number) {
-  const step = 10 ** Math.floor(Math.log10(value || 1));
-  return Math.ceil(value / step) * step;
+// Labels are written capitalized (not CSS `capitalize`) so screen readers get the same name.
+const views = [
+  { value: "chart", label: "Chart" },
+  { value: "table", label: "Table" },
+] as const;
+
+/**
+ * Top of the y axis: the peak rounded up to its leading digit (1,234 → 2,000), and
+ * even and at least 2 so the middle tick is a whole number.
+ */
+export function niceMax(peak: number) {
+  const step = 10 ** Math.floor(Math.log10(Math.max(peak, 1)));
+  const max = Math.max(2, Math.ceil(peak / step) * step);
+  return max % 2 === 0 ? max : max + 1;
 }
 
+/** `data` is oldest first, one entry per day (the API sends 30). */
 export function ClicksChart({ data }: { data: DailyClicks[] }) {
   const [range, setRange] = useState<(typeof ranges)[number]>(30);
   const [view, setView] = useState<"chart" | "table">("chart");
   const [active, setActive] = useState<number | null>(null);
 
   const days = data.slice(-range);
-  const total = days.reduce((sum, day) => sum + day.clicks, 0);
-  const max = niceMax(Math.max(0, ...days.map((day) => day.clicks)));
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+  const max = niceMax(Math.max(0, ...days.map((day) => day.count)));
   const ticks = [max, max / 2, 0];
   const hovered = active === null ? null : days[active];
 
@@ -55,26 +68,28 @@ export function ClicksChart({ data }: { data: DailyClicks[] }) {
             ))}
           </div>
           <div role="group" aria-label="View" className="flex rounded-lg border p-0.5">
-            {(["chart", "table"] as const).map((value) => (
+            {views.map(({ value, label }) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={view === value}
                 onClick={() => setView(value)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-[13px] font-medium capitalize text-muted-foreground",
+                  "rounded-md px-2.5 py-1 text-[13px] font-medium text-muted-foreground",
                   view === value && "bg-muted text-foreground",
                 )}
               >
-                {value}
+                {label}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {days.length === 0 ? (
-        <p className="mt-6 py-16 text-center text-muted-foreground">No clicks recorded yet.</p>
+      {total === 0 ? (
+        <p className="mt-6 py-16 text-center text-muted-foreground">
+          No verified clicks in the last {range} days.
+        </p>
       ) : view === "table" ? (
         <div className="mt-6 max-h-80 overflow-auto rounded-xl border">
           <table className="w-full text-sm">
@@ -88,7 +103,7 @@ export function ClicksChart({ data }: { data: DailyClicks[] }) {
               {[...days].reverse().map((day) => (
                 <tr key={day.date}>
                   <td className="px-4 py-2">{formatShortDate(day.date)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{formatCount(day.clicks)}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{formatCount(day.count)}</td>
                 </tr>
               ))}
             </tbody>
@@ -121,7 +136,7 @@ export function ClicksChart({ data }: { data: DailyClicks[] }) {
                 style={{ left: `${((active + 0.5) / days.length) * 100}%` }}
               >
                 <div className="text-muted-foreground">{formatShortDate(hovered.date)}</div>
-                <div className="font-semibold tabular-nums">{formatCount(hovered.clicks)} clicks</div>
+                <div className="font-semibold tabular-nums">{formatCount(hovered.count)} clicks</div>
               </div>
             )}
 
@@ -134,7 +149,7 @@ export function ClicksChart({ data }: { data: DailyClicks[] }) {
                 <li
                   key={day.date}
                   tabIndex={0}
-                  aria-label={`${formatShortDate(day.date)}: ${formatCount(day.clicks)} clicks`}
+                  aria-label={`${formatShortDate(day.date)}: ${formatCount(day.count)} clicks`}
                   onMouseEnter={() => setActive(index)}
                   onFocus={() => setActive(index)}
                   onBlur={() => setActive(null)}
@@ -145,7 +160,7 @@ export function ClicksChart({ data }: { data: DailyClicks[] }) {
                       "w-full rounded-t-[4px] bg-brand transition-opacity",
                       active !== null && active !== index && "opacity-40",
                     )}
-                    style={{ height: `${(day.clicks / max) * 100}%` }}
+                    style={{ height: `${(day.count / max) * 100}%` }}
                   />
                 </li>
               ))}

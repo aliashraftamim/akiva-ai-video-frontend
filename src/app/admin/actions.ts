@@ -2,34 +2,19 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, safeAdminPath } from "@/lib/admin-session";
+import { SESSION_COOKIE, loginPath } from "@/lib/admin-session";
 
-export type LoginState = { error?: string };
-
-export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  if (!email || !password) return { error: "Enter your email and password." };
-
-  // TODO(T15): call POST /api/auth/login (T4) and let it set the httpOnly cookie.
-  // Until the backend exists, development accepts any credentials so the admin UI
-  // can be reviewed. Production refuses, so this can never ship as real auth.
-  if (process.env.NODE_ENV === "production") {
-    return { error: "Admin login is not available until the backend is connected." };
-  }
-
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, "dev-preview", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-  });
-  redirect(safeAdminPath(String(formData.get("next") ?? "")));
-}
-
-export async function logout() {
-  // TODO(T15): also call POST /api/auth/logout once T4 exists.
+/**
+ * Drops the session cookie and sends the admin to the login page.
+ *
+ * The API sets `apvid_token` as a host-only cookie. Cookies ignore the port, and in
+ * production the API is served from the frontend host (ADR-0003), so this deletes the
+ * same cookie. It is the fallback when `POST /api/auth/logout` fails, and the way out
+ * of a stale cookie: without it, `src/proxy.ts` would bounce between /admin/login and
+ * /admin forever.
+ */
+export async function clearSession(next?: string) {
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE);
-  redirect("/admin/login");
+  redirect(loginPath(next));
 }
