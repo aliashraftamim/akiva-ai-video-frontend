@@ -68,7 +68,7 @@ describe("ArticleList", () => {
     await user.click(screen.getByRole("switch", { name: "Published: Draft post" }));
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("http://localhost:5000/api/admin/articles/a1");
+    expect(String(url)).toBe("/api/admin/articles/a1");
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toEqual({ published: true });
     expect(await screen.findByText("Published November 18, 2026 · /articles/draft-post")).toBeInTheDocument();

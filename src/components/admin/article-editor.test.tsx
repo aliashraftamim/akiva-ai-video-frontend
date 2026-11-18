@@ -76,7 +76,7 @@ describe("ArticleEditor", () => {
     await user.click(screen.getByRole("button", { name: "Save and publish" }));
 
     expect(sentRequest(fetchMock)).toEqual({
-      url: "http://localhost:5000/api/admin/articles",
+      url: "/api/admin/articles",
       method: "POST",
       credentials: "include",
       body: { title: "Hello World", content: "## Heading", excerpt: "", sourceUrl: "", published: true },
@@ -98,7 +98,7 @@ describe("ArticleEditor", () => {
     await user.click(screen.getByRole("button", { name: "Save draft" }));
 
     const request = sentRequest(fetchMock);
-    expect(request.url).toBe("http://localhost:5000/api/admin/articles/a1");
+    expect(request.url).toBe("/api/admin/articles/a1");
     expect(request.method).toBe("PATCH");
     expect(request.body).toMatchObject({ title: "New title", content: "Old body", published: false });
   });

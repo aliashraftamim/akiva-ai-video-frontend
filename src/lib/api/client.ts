@@ -110,7 +110,13 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   let response: Response;
   try {
-    response = await fetch(apiUrl(path, query), { ...init, headers: finalHeaders, body: payload });
+    const directUrl = apiUrl(path, query);
+    // Keep browser sessions on the frontend host, including when opened by LAN IP.
+    // Server Components still call Express directly with their forwarded cookie.
+    const url = typeof window !== "undefined" && init.credentials === "include"
+      ? `/api${directUrl.slice(apiBaseUrl().length)}`
+      : directUrl;
+    response = await fetch(url, { ...init, headers: finalHeaders, body: payload });
   } catch {
     throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
   }

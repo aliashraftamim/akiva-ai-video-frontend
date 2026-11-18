@@ -46,7 +46,7 @@ describe("AdminBoxResults", () => {
     await renderResults({ status: "APPROVED", q: " alp ", page: "2" });
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("http://localhost:5000/api/admin/boxes?status=APPROVED&q=alp&page=2&pageSize=50");
+    expect(String(url)).toBe("/api/admin/boxes?status=APPROVED&q=alp&page=2&pageSize=50");
     expect(new Headers(init?.headers).get("cookie")).toBe("apvid_token=token-123");
     expect(screen.getByRole("tab", { name: /Approved/ })).toHaveAttribute("aria-selected", "true");
   });
@@ -59,9 +59,9 @@ describe("AdminBoxResults", () => {
     await renderResults({ status: "ALL" });
     await renderResults({ status: "bogus" });
 
-    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/admin/boxes?page=1&pageSize=50");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/admin/boxes?page=1&pageSize=50");
     expect(String(fetchMock.mock.calls[1][0])).toBe(
-      "http://localhost:5000/api/admin/boxes?status=PENDING&page=1&pageSize=50",
+      "/api/admin/boxes?status=PENDING&page=1&pageSize=50",
     );
   });
 

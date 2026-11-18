@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { LoginForm } from "./login-form";
 
 const login = vi.hoisted(() => vi.fn());
 const replace = vi.fn();
-const refresh = vi.fn();
 let search = new URLSearchParams();
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -14,7 +13,6 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, refresh }),
   useSearchParams: () => search,
 }));
 
@@ -26,10 +24,14 @@ function signIn(email = "admin@example.com", password = "correct horse battery")
 }
 
 describe("LoginForm", () => {
+  beforeEach(() => {
+    vi.stubGlobal("location", { replace });
+  });
+
   afterEach(() => {
+    vi.unstubAllGlobals();
     login.mockReset();
     replace.mockClear();
-    refresh.mockClear();
     search = new URLSearchParams();
   });
 
@@ -50,7 +52,7 @@ describe("LoginForm", () => {
       email: "admin@example.com",
       password: "correct horse battery",
     });
-    expect(refresh).toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledTimes(1);
   });
 
   it("ignores an unsafe next target", async () => {

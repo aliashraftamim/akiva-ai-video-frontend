@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { loginErrorMessage, safeAdminPath } from "@/lib/admin-session";
@@ -18,7 +18,6 @@ const devDefaults =
 
 export function LoginForm() {
   const ids = useId();
-  const router = useRouter();
   const next = useSearchParams().get("next");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -44,9 +43,9 @@ export function LoginForm() {
       setPending(false);
       return;
     }
-    // Stay pending while the admin panel loads.
-    router.replace(safeAdminPath(next));
-    router.refresh();
+    // The external API changed the cookie without invalidating Next's client cache.
+    // Start a fresh document so cached anonymous redirects cannot win navigation.
+    window.location.replace(safeAdminPath(next));
   }
 
   return (

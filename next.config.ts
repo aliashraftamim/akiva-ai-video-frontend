@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["10.10.27.103"],
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    const backend = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5000/api").replace(/\/+$/, "");
+    return [
+      { source: "/api/auth/:path*", destination: `${backend}/auth/:path*` },
+      { source: "/api/admin/:path*", destination: `${backend}/admin/:path*` },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {

@@ -111,10 +111,20 @@ describe("public endpoints", () => {
 });
 
 describe("admin endpoints", () => {
+  it("keeps server requests on the backend URL and forwards the session cookie", async () => {
+    vi.stubGlobal("window", undefined);
+    fetchMock.mockResolvedValue(jsonResponse({ id: "a1" }));
+    await api.me({ headers: { cookie: "apvid_token=test-token" } });
+    expect(lastCall().url).toBe("https://apvid.test/api/auth/me");
+    expect(lastCall().headers.get("cookie")).toBe("apvid_token=test-token");
+  });
+
   it("sends the auth cookie and a JSON body on login", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
 
     await api.login({ email: "admin@apvid.test", password: "secret" });
+
+    expect(lastCall().url).toBe("/api/auth/login");
 
     const { init, headers } = lastCall();
     expect(init.method).toBe("POST");
@@ -130,7 +140,7 @@ describe("admin endpoints", () => {
     fetchMock.mockResolvedValue(jsonResponse({ page: 1, pageSize: 24, total: 0, items: [] }));
     await api.admin.listBoxes({ status: "PENDING" });
     const { url, init } = lastCall();
-    expect(url).toBe("https://apvid.test/api/admin/boxes?status=PENDING");
+    expect(url).toBe("/api/admin/boxes?status=PENDING");
     expect(init.credentials).toBe("include");
   });
 
@@ -139,7 +149,7 @@ describe("admin endpoints", () => {
     fetchMock.mockResolvedValue(jsonResponse(box));
     await expect(api.admin.updateBox("b1", { status: "APPROVED" })).resolves.toEqual(box);
     const { url, init } = lastCall();
-    expect(url).toBe("https://apvid.test/api/admin/boxes/b1");
+    expect(url).toBe("/api/admin/boxes/b1");
     expect(init.method).toBe("PATCH");
     expect(JSON.parse(init.body as string)).toEqual({ status: "APPROVED" });
   });
