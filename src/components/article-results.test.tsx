@@ -50,7 +50,7 @@ describe("ArticleResults", () => {
 
     await renderResults({ page: "2" });
 
-    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/articles?page=2&pageSize=10");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/v1/articles?page=2&pageSize=10");
     expect(screen.getByRole("link", { name: /Article 1/ })).toHaveAttribute("href", "/articles/article-1");
     expect(screen.getByText("Excerpt 1")).toBeInTheDocument();
     expect(screen.getAllByText("November 12, 2026")).toHaveLength(2);
@@ -64,7 +64,7 @@ describe("ArticleResults", () => {
 
     await renderResults({ page: "abc" });
 
-    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/articles?page=1&pageSize=10");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/v1/articles?page=1&pageSize=10");
     expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument();
   });
 

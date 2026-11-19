@@ -11,6 +11,12 @@ describe("NavLinks", () => {
     expect(screen.getByRole("link", { name: /^Boxes\s*3\s*pending$/ })).toBeInTheDocument();
   });
 
+  it("links to the account page for changing the password", () => {
+    render(<NavLinks pathname="/admin/account" pendingCount={0} />);
+
+    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("marks nothing while the path is unknown", () => {
     render(<NavLinks pathname={null} pendingCount={0} />);
 

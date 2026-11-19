@@ -81,7 +81,7 @@ describe("BoxModeration", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve Alpha" }));
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("/api/admin/boxes/1");
+    expect(String(url)).toBe("/api/v1/admin/boxes/1");
     expect(init).toMatchObject({ method: "PATCH", credentials: "include", body: JSON.stringify({ status: "APPROVED" }) });
     expect(screen.queryByText("Alpha")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Alpha approved.");

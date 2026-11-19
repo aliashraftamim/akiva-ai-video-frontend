@@ -1,6 +1,6 @@
 import { isApiError } from "@/lib/api";
 
-/** Cookie set by `POST /api/auth/login` (ADR-0003). */
+/** Cookie set by `POST /api/v1/auth/login` (ADR-0003). */
 export const SESSION_COOKIE = "apvid_token";
 
 /** Only paths under /admin are allowed as post-login targets. */
@@ -15,7 +15,7 @@ export function loginPath(next?: string | null) {
   return target === "/admin" ? "/admin/login" : `/admin/login?next=${encodeURIComponent(target)}`;
 }
 
-/** Message shown on the login form for a failed `POST /api/auth/login`. */
+/** Message shown on the login form for a failed `POST /api/v1/auth/login`. */
 export function loginErrorMessage(error: unknown) {
   if (!isApiError(error)) return "Something went wrong. Try again.";
   if (error.status === 400 || error.isUnauthorized) return "Wrong email or password.";

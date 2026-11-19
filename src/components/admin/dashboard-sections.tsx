@@ -25,7 +25,7 @@ export function dashboardTiles(stats: AdminStats) {
   ];
 }
 
-/** Totals from `GET /api/admin/stats`. Render inside `<Suspense>`. */
+/** Totals from `GET /api/v1/admin/stats`. Render inside `<Suspense>`. */
 export async function DashboardTiles() {
   // Outside the try: during prerender `cookies()` rejects on purpose to mark this part
   // dynamic, and that rejection must reach React, not the error state.
@@ -89,7 +89,7 @@ function QueueFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Newest pending boxes from `GET /api/admin/boxes`. Render inside `<Suspense>`. */
+/** Newest pending boxes from `GET /api/v1/admin/boxes`. Render inside `<Suspense>`. */
 export async function DashboardQueue() {
   const init = await adminFetchInit(); // outside the try, see DashboardTiles
   let result: AdminBoxPage;

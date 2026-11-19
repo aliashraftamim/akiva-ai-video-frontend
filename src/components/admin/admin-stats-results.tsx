@@ -11,7 +11,7 @@ export function clickShare(clicks: number, total: number): string {
   return total > 0 ? `${((clicks / total) * 100).toFixed(1)}%` : "0%";
 }
 
-/** Loads `GET /api/admin/stats` at request time. Render inside `<Suspense>`. */
+/** Loads `GET /api/v1/admin/stats` at request time. Render inside `<Suspense>`. */
 export async function AdminStatsResults() {
   // Read the cookie outside the try: during prerender `cookies()` rejects on purpose to
   // mark this part dynamic, and that rejection must reach React, not the error state.

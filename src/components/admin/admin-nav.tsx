@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ExternalLink, FileText, LayoutDashboard, LayoutGrid, Play } from "lucide-react";
+import { BarChart3, ExternalLink, FileText, KeyRound, LayoutDashboard, LayoutGrid, Play } from "lucide-react";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,7 @@ const items = [
   { href: "/admin/boxes", label: "Boxes", icon: LayoutGrid },
   { href: "/admin/articles", label: "Articles", icon: FileText },
   { href: "/admin/stats", label: "Stats", icon: BarChart3 },
+  { href: "/admin/account", label: "Account", icon: KeyRound },
 ] as const;
 
 export function AdminNav({ pendingCount }: { pendingCount: number }) {

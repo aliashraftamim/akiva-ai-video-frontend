@@ -27,7 +27,7 @@ async function rejection(promise: Promise<unknown>): Promise<ApiError> {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
-  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://apvid.test/api/");
+  vi.stubEnv("NEXT_PUBLIC_API_URL", "https://apvid.test/api/v1/");
 });
 
 afterEach(() => {
@@ -38,7 +38,7 @@ afterEach(() => {
 
 describe("apiBaseUrl / apiUrl", () => {
   it("uses NEXT_PUBLIC_API_URL without its trailing slash", () => {
-    expect(apiBaseUrl()).toBe("https://apvid.test/api");
+    expect(apiBaseUrl()).toBe("https://apvid.test/api/v1");
   });
 
   it("falls back to the local API when the variable is unset or blank", () => {
@@ -48,17 +48,17 @@ describe("apiBaseUrl / apiUrl", () => {
 
   it("drops empty query values and encodes the rest", () => {
     expect(apiUrl("/boxes", { page: 2, q: "a&b", pageSize: undefined, status: "" })).toBe(
-      "https://apvid.test/api/boxes?page=2&q=a%26b",
+      "https://apvid.test/api/v1/boxes?page=2&q=a%26b",
     );
   });
 
   it("builds the click-tracking href for a box", () => {
-    expect(api.boxHref("abc/1")).toBe("https://apvid.test/api/go/abc%2F1");
+    expect(api.boxHref("abc/1")).toBe("https://apvid.test/api/v1/go/abc%2F1");
   });
 });
 
 describe("assetUrl", () => {
-  it("prefixes a root-relative upload path with the API origin, not the /api prefix", () => {
+  it("prefixes a root-relative upload path with the API origin, not the /api/v1 prefix", () => {
     expect(assetUrl("/uploads/banner.webp")).toBe("https://apvid.test/uploads/banner.webp");
     expect(assetUrl("uploads/banner.webp")).toBe("https://apvid.test/uploads/banner.webp");
   });
@@ -78,7 +78,7 @@ describe("public endpoints", () => {
     ).resolves.toEqual(page);
 
     const { url, init, headers } = lastCall();
-    expect(url).toBe("https://apvid.test/api/boxes?page=1&q=sora");
+    expect(url).toBe("https://apvid.test/api/v1/boxes?page=1&q=sora");
     expect(init.next).toEqual({ revalidate: 60 });
     expect(init.credentials).toBeUndefined();
     expect(headers.get("Accept")).toBe("application/json");
@@ -93,7 +93,7 @@ describe("public endpoints", () => {
     ).resolves.toBeUndefined();
 
     const { url, init, headers } = lastCall();
-    expect(url).toBe("https://apvid.test/api/boxes");
+    expect(url).toBe("https://apvid.test/api/v1/boxes");
     expect(init.method).toBe("POST");
     expect(headers.has("Content-Type")).toBe(false);
     const form = init.body as FormData;
@@ -106,7 +106,7 @@ describe("public endpoints", () => {
   it("gets an article by encoded slug", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: "1", slug: "a b" }));
     await api.getArticle("a b");
-    expect(lastCall().url).toBe("https://apvid.test/api/articles/a%20b");
+    expect(lastCall().url).toBe("https://apvid.test/api/v1/articles/a%20b");
   });
 });
 
@@ -115,7 +115,7 @@ describe("admin endpoints", () => {
     vi.stubGlobal("window", undefined);
     fetchMock.mockResolvedValue(jsonResponse({ id: "a1" }));
     await api.me({ headers: { cookie: "apvid_token=test-token" } });
-    expect(lastCall().url).toBe("https://apvid.test/api/auth/me");
+    expect(lastCall().url).toBe("https://apvid.test/api/v1/auth/me");
     expect(lastCall().headers.get("cookie")).toBe("apvid_token=test-token");
   });
 
@@ -124,7 +124,7 @@ describe("admin endpoints", () => {
 
     await api.login({ email: "admin@apvid.test", password: "secret" });
 
-    expect(lastCall().url).toBe("/api/auth/login");
+    expect(lastCall().url).toBe("/api/v1/auth/login");
 
     const { init, headers } = lastCall();
     expect(init.method).toBe("POST");
@@ -136,11 +136,37 @@ describe("admin endpoints", () => {
     });
   });
 
+  it.each([
+    ["forgotPassword", () => api.forgotPassword({ email: "a@b.co" }), "/api/v1/auth/forgot-password", { email: "a@b.co" }],
+    [
+      "resetPassword",
+      () => api.resetPassword({ token: "t1", password: "long-enough-pass" }),
+      "/api/v1/auth/reset-password",
+      { token: "t1", password: "long-enough-pass" },
+    ],
+    [
+      "changePassword",
+      () => api.changePassword({ currentPassword: "old", newPassword: "long-enough-pass" }),
+      "/api/v1/auth/change-password",
+      { currentPassword: "old", newPassword: "long-enough-pass" },
+    ],
+  ])("posts %s through the frontend host with credentials", async (_name, call, url, body) => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await call();
+
+    const { init } = lastCall();
+    expect(lastCall().url).toBe(url);
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
+    expect(JSON.parse(init.body as string)).toEqual(body);
+  });
+
   it("filters admin boxes by status with credentials", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ page: 1, pageSize: 24, total: 0, items: [] }));
     await api.admin.listBoxes({ status: "PENDING" });
     const { url, init } = lastCall();
-    expect(url).toBe("/api/admin/boxes?status=PENDING");
+    expect(url).toBe("/api/v1/admin/boxes?status=PENDING");
     expect(init.credentials).toBe("include");
   });
 
@@ -149,7 +175,7 @@ describe("admin endpoints", () => {
     fetchMock.mockResolvedValue(jsonResponse(box));
     await expect(api.admin.updateBox("b1", { status: "APPROVED" })).resolves.toEqual(box);
     const { url, init } = lastCall();
-    expect(url).toBe("/api/admin/boxes/b1");
+    expect(url).toBe("/api/v1/admin/boxes/b1");
     expect(init.method).toBe("PATCH");
     expect(JSON.parse(init.body as string)).toEqual({ status: "APPROVED" });
   });

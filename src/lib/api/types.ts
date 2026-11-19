@@ -83,6 +83,15 @@ export type AdminBoxUpdate = Partial<Pick<AdminBox, "status" | "name" | "website
 
 export type LoginInput = { email: string; password: string };
 
+export type ForgotPasswordInput = { email: string };
+
+/** `password`: 12+ characters, at most 72 bytes (same as ADMIN_PASSWORD). */
+export type ResetPasswordInput = { token: string; password: string };
+
+export type ChangePasswordInput = { currentPassword: string; newPassword: string };
+
+export type MessageResponse = { message: string };
+
 export type AdminUser = { id: string; email: string };
 
 export type AdminStats = {

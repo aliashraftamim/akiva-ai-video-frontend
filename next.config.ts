@@ -6,10 +6,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async rewrites() {
-    const backend = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5000/api").replace(/\/+$/, "");
+    const backend = (process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:5000/api/v1").replace(/\/+$/, "");
     return [
-      { source: "/api/auth/:path*", destination: `${backend}/auth/:path*` },
-      { source: "/api/admin/:path*", destination: `${backend}/admin/:path*` },
+      { source: "/api/v1/auth/:path*", destination: `${backend}/auth/:path*` },
+      { source: "/api/v1/admin/:path*", destination: `${backend}/admin/:path*` },
     ];
   },
   turbopack: {

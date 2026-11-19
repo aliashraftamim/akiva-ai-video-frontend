@@ -15,23 +15,27 @@ import type {
   ArticleSummary,
   BoxQuery,
   BoxSubmission,
+  ChangePasswordInput,
+  ForgotPasswordInput,
   Health,
   LoginInput,
+  MessageResponse,
   Paged,
   PageQuery,
   PublicBox,
+  ResetPasswordInput,
 } from "./types";
 
-export const DEFAULT_API_URL = "http://localhost:5000/api";
+export const DEFAULT_API_URL = "http://localhost:5000/api/v1";
 
-/** Base URL including the `/api` prefix, without a trailing slash. */
+/** Base URL including the `/api/v1` prefix, without a trailing slash. */
 export function apiBaseUrl(): string {
   const value = process.env.NEXT_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;
   return value.replace(/\/+$/, "");
 }
 
 /**
- * Absolute URL for a root-relative path the API serves outside `/api`, such as a
+ * Absolute URL for a root-relative path the API serves outside `/api/v1`, such as a
  * box's `bannerUrl` (`/uploads/...`). Absolute URLs pass through unchanged.
  */
 export function assetUrl(path: string): string {
@@ -114,7 +118,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     // Keep browser sessions on the frontend host, including when opened by LAN IP.
     // Server Components still call Express directly with their forwarded cookie.
     const url = typeof window !== "undefined" && init.credentials === "include"
-      ? `/api${directUrl.slice(apiBaseUrl().length)}`
+      ? `/api/v1${directUrl.slice(apiBaseUrl().length)}`
       : directUrl;
     response = await fetch(url, { ...init, headers: finalHeaders, body: payload });
   } catch {
@@ -180,6 +184,18 @@ export const api = {
   logout: () => request<void>("/auth/logout", { ...admin, method: "POST" }),
 
   me: (init?: FetchOptions) => request<AdminUser>("/auth/me", { ...init, ...admin }),
+
+  /** Emails a reset link when the address is the admin's; the answer is the same either way. */
+  forgotPassword: (input: ForgotPasswordInput) =>
+    request<MessageResponse>("/auth/forgot-password", { ...admin, method: "POST", body: input }),
+
+  /** Sets a new password from an emailed link; the API also clears the session cookie. */
+  resetPassword: (input: ResetPasswordInput) =>
+    request<void>("/auth/reset-password", { ...admin, method: "POST", body: input }),
+
+  /** Changes the signed-in admin's password; the API signs out every session and clears the cookie. */
+  changePassword: (input: ChangePasswordInput) =>
+    request<void>("/auth/change-password", { ...admin, method: "POST", body: input }),
 
   // Admin
   admin: {

@@ -9,7 +9,7 @@ import { SESSION_COOKIE, loginPath } from "@/lib/admin-session";
  *
  * The API sets `apvid_token` as a host-only cookie. Cookies ignore the port, and in
  * production the API is served from the frontend host (ADR-0003), so this deletes the
- * same cookie. It is the fallback when `POST /api/auth/logout` fails, and the way out
+ * same cookie. It is the fallback when `POST /api/v1/auth/logout` fails, and the way out
  * of a stale cookie: without it, `src/proxy.ts` would bounce between /admin/login and
  * /admin forever.
  */

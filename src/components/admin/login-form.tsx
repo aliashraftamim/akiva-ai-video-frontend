@@ -1,10 +1,13 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { loginErrorMessage, safeAdminPath } from "@/lib/admin-session";
+import { FormAlert, textLinkClass } from "@/components/admin/form-parts";
+import { PasswordInput } from "@/components/admin/password-input";
 import { adminInputClass } from "@/components/admin/styles";
 
 // Dev-only prefill from frontend/.env.local; the branch is dropped from production builds.
@@ -18,7 +21,10 @@ const devDefaults =
 
 export function LoginForm() {
   const ids = useId();
-  const next = useSearchParams().get("next");
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next");
+  // Set by the reset password page after a successful reset.
+  const justReset = searchParams.get("reset") === "1";
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -50,6 +56,9 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-5">
+      {justReset && !error && (
+        <FormAlert tone="success">Password updated. Sign in with your new password.</FormAlert>
+      )}
       {error && (
         <p
           role="alert"
@@ -74,17 +83,20 @@ export function LoginForm() {
         />
       </div>
       <div>
-        <label htmlFor={`${ids}-password`} className="mb-2 block text-[15px] font-semibold">
-          Password
-        </label>
-        <input
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <label htmlFor={`${ids}-password`} className="block text-[15px] font-semibold">
+            Password
+          </label>
+          <Link href="/admin/forgot-password" className={`text-sm ${textLinkClass}`}>
+            Forgot password?
+          </Link>
+        </div>
+        <PasswordInput
           id={`${ids}-password`}
           name="password"
-          type="password"
           autoComplete="current-password"
           defaultValue={devDefaults.password}
           required
-          className={adminInputClass}
         />
       </div>
       <button

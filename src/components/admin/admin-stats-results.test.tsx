@@ -64,7 +64,7 @@ describe("AdminStatsResults", () => {
     render(await AdminStatsResults());
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe("/api/admin/stats");
+    expect(String(url)).toBe("/api/v1/admin/stats");
     expect(new Headers(init?.headers).get("cookie")).toBe("apvid_token=token-123");
 
     const ranking = screen.getByRole("region", { name: "Top 2 boxes" });

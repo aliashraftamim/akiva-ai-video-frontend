@@ -1,5 +1,5 @@
 // Client-side checks for a box's name and link, the same rules the API applies to a
-// submission (POST /api/boxes) and an admin edit (PATCH /api/admin/boxes/:id), see
+// submission (POST /api/v1/boxes) and an admin edit (PATCH /api/v1/admin/boxes/:id), see
 // backend box.dto.ts.
 
 export const MAX_BOX_NAME_LENGTH = 80;

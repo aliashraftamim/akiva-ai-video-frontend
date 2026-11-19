@@ -61,7 +61,7 @@ describe("dashboard sections", () => {
       render(await DashboardTiles());
 
       const [url, init] = fetchMock.mock.calls[0];
-      expect(String(url)).toBe("/api/admin/stats");
+      expect(String(url)).toBe("/api/v1/admin/stats");
       expect(new Headers(init?.headers).get("cookie")).toBe("apvid_token=token-123");
       expect(screen.getByRole("link", { name: "Pending review 3" })).toHaveAttribute("href", "/admin/boxes");
       expect(screen.getByRole("link", { name: "Boxes in the collection 1,200" })).toHaveAttribute(
@@ -105,7 +105,7 @@ describe("dashboard sections", () => {
       render(await DashboardQueue());
 
       expect(String(fetchMock.mock.calls[0][0])).toBe(
-        "/api/admin/boxes?status=PENDING&pageSize=5",
+        "/api/v1/admin/boxes?status=PENDING&pageSize=5",
       );
       expect(screen.getByText("Motionmint")).toBeInTheDocument();
       expect(screen.getByText("p1.example.com")).toBeInTheDocument();

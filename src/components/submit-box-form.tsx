@@ -8,7 +8,7 @@ import { api, isApiError } from "@/lib/api";
 import { boxNameError, boxUrlError, MAX_BOX_NAME_LENGTH as MAX_NAME_LENGTH } from "@/lib/box-validation";
 import { cn } from "@/lib/utils";
 
-// Same limits as POST /api/boxes (backend upload-banner.ts); name and link rules live in
+// Same limits as POST /api/v1/boxes (backend upload-banner.ts); name and link rules live in
 // box-validation.ts.
 const MAX_UPLOAD_MB = 5;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];

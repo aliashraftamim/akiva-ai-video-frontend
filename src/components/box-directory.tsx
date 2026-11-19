@@ -5,7 +5,7 @@ import type { Paged, PublicBox } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** Maximum search length accepted by `GET /api/boxes`. */
+/** Maximum search length accepted by `GET /api/v1/boxes`. */
 export const MAX_QUERY_LENGTH = 100;
 
 export type DirectoryParams = { q: string; page: number };

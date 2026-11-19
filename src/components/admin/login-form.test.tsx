@@ -35,6 +35,18 @@ describe("LoginForm", () => {
     search = new URLSearchParams();
   });
 
+  it("links to the forgot password page", () => {
+    render(<LoginForm />);
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/admin/forgot-password");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("confirms a password reset when sent back from the reset page", () => {
+    search = new URLSearchParams("reset=1");
+    render(<LoginForm />);
+    expect(screen.getByRole("status")).toHaveTextContent("Password updated. Sign in with your new password.");
+  });
+
   it("asks for both fields without calling the API", () => {
     signIn("  ", "");
     expect(screen.getByRole("alert")).toHaveTextContent("Enter your email and password.");

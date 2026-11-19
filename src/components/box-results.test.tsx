@@ -48,7 +48,7 @@ describe("BoxResults", () => {
     await renderResults({ q: " alp ", page: "2" });
 
     expect(String(fetchMock.mock.calls[0][0])).toBe(
-      "http://localhost:5000/api/boxes?q=alp&page=2&pageSize=24",
+      "http://localhost:5000/api/v1/boxes?q=alp&page=2&pageSize=24",
     );
     expect(screen.getByRole("link", { name: /^Alpha, 3 clicks/ })).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe("BoxResults", () => {
 
     await renderResults({ q: "   " });
 
-    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/boxes?page=1&pageSize=24");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/v1/boxes?page=1&pageSize=24");
     expect(screen.getByText("The collection is empty for now")).toBeInTheDocument();
   });
 

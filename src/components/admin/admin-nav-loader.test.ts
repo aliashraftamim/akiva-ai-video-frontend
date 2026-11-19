@@ -25,7 +25,7 @@ describe("loadPendingCount", () => {
     );
 
     expect(await loadPendingCount()).toBe(7);
-    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/admin/boxes?status=PENDING&pageSize=1");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/v1/admin/boxes?status=PENDING&pageSize=1");
   });
 
   it("returns 0 when the API fails", async () => {

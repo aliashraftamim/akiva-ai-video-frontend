@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * "Admin portal" link, shown only to a signed-in admin. The session cookie is httpOnly,
- * so the browser asks the API (`GET /api/auth/me`); any failure keeps the link hidden.
+ * so the browser asks the API (`GET /api/v1/auth/me`); any failure keeps the link hidden.
  */
 export function AdminPortalLink({ className }: { className?: string }) {
   const [signedIn, setSignedIn] = useState(false);

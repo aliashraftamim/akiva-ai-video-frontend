@@ -54,7 +54,7 @@ describe("ArticleContent", () => {
     const { container } = await renderArticle();
 
     expect(String(fetchMock.mock.calls[0][0])).toBe(
-      "http://localhost:5000/api/articles/prompting-for-consistent-characters",
+      "http://localhost:5000/api/v1/articles/prompting-for-consistent-characters",
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(article.title);
     expect(screen.getByText("November 5, 2026")).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe("ArticleContent", () => {
 
     await renderArticle("a b/c");
 
-    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/articles/a%20b%2Fc");
+    expect(String(fetchMock.mock.calls[0][0])).toBe("http://localhost:5000/api/v1/articles/a%20b%2Fc");
   });
 
   it("leaves out a missing excerpt and a non-http source link", async () => {

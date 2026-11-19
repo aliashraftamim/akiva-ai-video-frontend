@@ -54,7 +54,7 @@ describe("BoxDirectory", () => {
 
     expect(screen.getByRole("heading", { name: /^The collection\s*·\s*2 boxes$/ })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "#1 Alpha, 1,200 clicks, opens its site in a new tab" });
-    expect(link).toHaveAttribute("href", "http://localhost:5000/api/go/b1");
+    expect(link).toHaveAttribute("href", "http://localhost:5000/api/v1/go/b1");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener");
     expect(within(link).getByText("#1")).toBeInTheDocument();
