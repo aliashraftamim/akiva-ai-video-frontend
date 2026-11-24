@@ -3,23 +3,40 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, Upload } from "lucide-react";
-import { BoxBanner } from "@/components/box-card";
+import { BoxBanner, BoxText } from "@/components/box-card";
 import { api, isApiError } from "@/lib/api";
-import { boxNameError, boxUrlError, MAX_BOX_NAME_LENGTH as MAX_NAME_LENGTH } from "@/lib/box-validation";
+import {
+  boxNameError,
+  boxTextError,
+  boxUrlError,
+  MAX_BOX_DESCRIPTION_LENGTH as MAX_DESCRIPTION_LENGTH,
+  MAX_BOX_NAME_LENGTH as MAX_NAME_LENGTH,
+  MAX_BOX_TAGLINE_LENGTH as MAX_TAGLINE_LENGTH,
+  normalizeBoxText,
+} from "@/lib/box-validation";
 import { cn } from "@/lib/utils";
 
-// Same limits as POST /api/v1/boxes (backend upload-banner.ts); name and link rules live in
+// Same limits as POST /api/v1/boxes (backend upload-banner.ts); text rules live in
 // box-validation.ts.
 const MAX_UPLOAD_MB = 5;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-type Field = "banner" | "name" | "url";
+type Field = "banner" | "name" | "url" | "tagline" | "description";
 type Errors = Partial<Record<Field, string>>;
 
 /** API field name → form field. */
-const API_FIELDS: Record<string, Field> = { banner: "banner", name: "name", websiteUrl: "url" };
+const API_FIELDS: Record<string, Field> = {
+  banner: "banner",
+  name: "name",
+  websiteUrl: "url",
+  tagline: "tagline",
+  description: "description",
+};
 
-function validate(name: string, url: string, file: File | null): Errors {
+function validate(
+  { name, url, tagline, description }: { name: string; url: string; tagline: string; description: string },
+  file: File | null,
+): Errors {
   const errors: Errors = {};
   if (!file) errors.banner = "Upload a banner image.";
   else if (!ACCEPTED_TYPES.includes(file.type)) errors.banner = "Use a JPEG, PNG or WebP image.";
@@ -30,6 +47,10 @@ function validate(name: string, url: string, file: File | null): Errors {
   if (nameError) errors.name = nameError;
   const urlError = boxUrlError(url);
   if (urlError) errors.url = urlError;
+  const taglineError = boxTextError(tagline, MAX_TAGLINE_LENGTH, "tagline");
+  if (taglineError) errors.tagline = taglineError;
+  const descriptionError = boxTextError(description, MAX_DESCRIPTION_LENGTH, "description");
+  if (descriptionError) errors.description = descriptionError;
   return errors;
 }
 
@@ -75,6 +96,8 @@ export function SubmitBoxForm() {
   const ids = useId();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -97,7 +120,7 @@ export function SubmitBoxForm() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const nextErrors = validate(name, url, file);
+    const nextErrors = validate({ name, url, tagline, description }, file);
     setErrors(nextErrors);
     setFormError(null);
     if (Object.keys(nextErrors).length > 0 || !file) return;
@@ -108,6 +131,8 @@ export function SubmitBoxForm() {
       await api.submitBox({
         name: name.trim(),
         websiteUrl: url.trim(),
+        tagline: normalizeBoxText(tagline),
+        description: normalizeBoxText(description),
         banner: file,
         website: typeof honeypot === "string" ? honeypot : "",
       });
@@ -124,6 +149,8 @@ export function SubmitBoxForm() {
   function reset() {
     setName("");
     setUrl("");
+    setTagline("");
+    setDescription("");
     selectFile(null);
     setErrors({});
     setFormError(null);
@@ -254,6 +281,48 @@ export function SubmitBoxForm() {
           <FieldError id={`${ids}-url-error`} message={errors.url} />
         </div>
 
+        <div>
+          <label htmlFor={`${ids}-tagline`} className="mb-2 block text-[15px] font-semibold">
+            Tagline <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <input
+            id={`${ids}-tagline`}
+            type="text"
+            maxLength={MAX_TAGLINE_LENGTH}
+            value={tagline}
+            onChange={(event) => setTagline(event.target.value)}
+            placeholder="e.g. Cinematic AI video from a single prompt"
+            aria-invalid={!!errors.tagline}
+            aria-describedby={`${ids}-tagline-hint${errors.tagline ? ` ${ids}-tagline-error` : ""}`}
+            className={inputClass}
+          />
+          <p id={`${ids}-tagline-hint`} className="mt-1.5 text-[13px] text-muted-foreground">
+            One line that makes people want to click. Up to {MAX_TAGLINE_LENGTH} characters.
+          </p>
+          <FieldError id={`${ids}-tagline-error`} message={errors.tagline} />
+        </div>
+
+        <div>
+          <label htmlFor={`${ids}-description`} className="mb-2 block text-[15px] font-semibold">
+            Short description <span className="font-normal text-muted-foreground">(optional)</span>
+          </label>
+          <textarea
+            id={`${ids}-description`}
+            rows={3}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="What it does and who it is for."
+            aria-invalid={!!errors.description}
+            aria-describedby={`${ids}-description-hint${errors.description ? ` ${ids}-description-error` : ""}`}
+            className={cn(inputClass, "h-auto resize-none py-3")}
+          />
+          <p id={`${ids}-description-hint`} className="mt-1.5 text-[13px] text-muted-foreground">
+            {description.length}/{MAX_DESCRIPTION_LENGTH} characters.
+          </p>
+          <FieldError id={`${ids}-description-error`} message={errors.description} />
+        </div>
+
         {/* Honeypot: hidden from people, bots tend to fill it. */}
         <div aria-hidden="true" className="absolute -left-[10000px] size-px overflow-hidden">
           <label htmlFor={`${ids}-company`}>Company</label>
@@ -302,6 +371,7 @@ export function SubmitBoxForm() {
             <div className="px-4 pt-3.5 pb-4">
               <div className="font-semibold">{name || "Your box name"}</div>
               <div className="mt-0.5 truncate text-sm text-muted-foreground">{displayDomain}</div>
+              <BoxText tagline={normalizeBoxText(tagline)} description={normalizeBoxText(description)} />
             </div>
           </div>
         </div>

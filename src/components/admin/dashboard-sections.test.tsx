@@ -31,6 +31,8 @@ function pendingBox(id: string, name: string): AdminBox {
     id,
     name,
     slug: id,
+    tagline: null,
+    description: null,
     bannerUrl: `/uploads/banners/${id}.webp`,
     clickCount: 0,
     websiteUrl: `https://${id}.example.com/`,

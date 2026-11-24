@@ -163,6 +163,8 @@ export const api = {
     const form = new FormData();
     form.set("name", input.name);
     form.set("websiteUrl", input.websiteUrl);
+    if (input.tagline) form.set("tagline", input.tagline);
+    if (input.description) form.set("description", input.description);
     form.set("banner", input.banner);
     form.set("website", input.website ?? "");
     return request<void>("/boxes", { method: "POST", body: form });

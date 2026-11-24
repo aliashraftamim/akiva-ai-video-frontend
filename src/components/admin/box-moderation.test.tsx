@@ -22,6 +22,8 @@ const alpha: AdminBox = {
   id: "1",
   name: "Alpha",
   slug: "alpha",
+  tagline: null,
+  description: null,
   bannerUrl: "/uploads/banners/a.webp",
   clickCount: 0,
   websiteUrl: "https://alpha.ai/",
@@ -177,13 +179,37 @@ describe("BoxModeration", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByText("Keep the name under 80 characters.")).toBeInTheDocument();
-    expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({ name: "Beta Studio", websiteUrl: "https://beta.ai" }));
+    expect(fetchMock.mock.calls[0][1]?.body).toBe(
+      JSON.stringify({ name: "Beta Studio", websiteUrl: "https://beta.ai", tagline: "", description: "" }),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByText("Beta Studio")).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Beta Studio saved.");
+  });
+
+  it("shows the owner's tagline and description and saves edits to them", async () => {
+    const withText = { ...beta, tagline: "Fast clips", description: "Prompt in, video out." };
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...withText, tagline: "Faster clips", description: null }));
+    render(<BoxModeration result={page([withText])} params={approvedTab} />);
+
+    expect(screen.getByText("Fast clips")).toBeInTheDocument();
+    expect(screen.getByText("Prompt in, video out.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Beta" }));
+    const tagline = screen.getByLabelText(/Tagline/);
+    await userEvent.clear(tagline);
+    await userEvent.type(tagline, "Faster   clips ");
+    await userEvent.clear(screen.getByLabelText(/Description/));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(fetchMock.mock.calls[0][1]?.body).toBe(
+      JSON.stringify({ name: "Beta", websiteUrl: "https://beta.ai", tagline: "Faster clips", description: "" }),
+    );
+    expect(screen.getByText("Faster clips")).toBeInTheDocument();
+    expect(screen.queryByText("Prompt in, video out.")).toBeNull();
   });
 
   it("switches tabs through the URL and starts on page 1", async () => {

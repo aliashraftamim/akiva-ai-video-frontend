@@ -41,7 +41,7 @@ describe("BoxResults", () => {
         page: 2,
         pageSize: 24,
         total: 25,
-        items: [{ id: "b1", name: "Alpha", slug: "alpha", bannerUrl: "/uploads/a.webp", clickCount: 3 }],
+        items: [{ id: "b1", name: "Alpha", slug: "alpha", tagline: null, description: null, bannerUrl: "/uploads/a.webp", clickCount: 3 }],
       }),
     );
 

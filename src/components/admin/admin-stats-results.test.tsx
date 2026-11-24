@@ -21,8 +21,8 @@ function statsBody(overrides: Partial<AdminStats> = {}): AdminStats {
   return {
     totals: { boxes: 12, approved: 9, pending: 2, articles: 4, clicks: 400 },
     topBoxes: [
-      { id: "b1", name: "Alpha Video", slug: "alpha-video", bannerUrl: "/uploads/banners/a.webp", clickCount: 300 },
-      { id: "b2", name: "Beta Reels", slug: "beta-reels", bannerUrl: "/uploads/banners/b.webp", clickCount: 100 },
+      { id: "b1", name: "Alpha Video", slug: "alpha-video", tagline: null, description: null, bannerUrl: "/uploads/banners/a.webp", clickCount: 300 },
+      { id: "b2", name: "Beta Reels", slug: "beta-reels", tagline: null, description: null, bannerUrl: "/uploads/banners/b.webp", clickCount: 100 },
     ],
     clicksPerDay: Array.from({ length: 30 }, (_, index) => ({
       date: `2026-11-${String(index + 1).padStart(2, "0")}`,

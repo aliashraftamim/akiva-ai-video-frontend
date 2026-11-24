@@ -12,6 +12,8 @@ const box = (id: string, name: string, clickCount: number): PublicBox => ({
   id,
   name,
   slug: name.toLowerCase(),
+  tagline: null,
+  description: null,
   bannerUrl: `/uploads/${id}.webp`,
   clickCount,
 });

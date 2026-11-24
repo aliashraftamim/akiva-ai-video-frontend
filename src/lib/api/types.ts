@@ -16,6 +16,10 @@ export type PublicBox = {
   id: string;
   name: string;
   slug: string;
+  /** Owner-written plain text, up to 80 characters; null when not given. */
+  tagline: string | null;
+  /** Owner-written plain text, up to 200 characters; null when not given. */
+  description: string | null;
   /** Root-relative path served by the API (`/uploads/...`); prefix with the API origin. */
   bannerUrl: string;
   clickCount: number;
@@ -74,12 +78,15 @@ export type AdminBoxPage = Paged<AdminBox> & { counts: Record<BoxStatus, number>
 export type BoxSubmission = {
   name: string;
   websiteUrl: string;
+  tagline?: string;
+  description?: string;
   banner: Blob;
   /** Honeypot: real visitors leave it empty. */
   website?: string;
 };
 
-export type AdminBoxUpdate = Partial<Pick<AdminBox, "status" | "name" | "websiteUrl">>;
+/** `null` or "" clears tagline/description. */
+export type AdminBoxUpdate = Partial<Pick<AdminBox, "status" | "name" | "websiteUrl" | "tagline" | "description">>;
 
 export type LoginInput = { email: string; password: string };
 

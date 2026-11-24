@@ -13,15 +13,29 @@ import {
 } from "@/components/admin/box-moderation-params";
 import { StatusBadge } from "@/components/admin/page-header";
 import { adminInputClass, primaryButtonClass, secondaryButtonClass } from "@/components/admin/styles";
-import { BoxBanner } from "@/components/box-card";
+import { BoxBanner, BoxText } from "@/components/box-card";
 import { MAX_QUERY_LENGTH } from "@/components/box-directory";
 import { SEARCH_DEBOUNCE_MS } from "@/components/box-search";
 import { api, assetUrl, isApiError, type AdminBox, type AdminBoxPage, type BoxStatus } from "@/lib/api";
-import { boxNameError, boxUrlError, displayUrl, MAX_BOX_NAME_LENGTH } from "@/lib/box-validation";
+import {
+  boxNameError,
+  boxTextError,
+  boxUrlError,
+  displayUrl,
+  MAX_BOX_DESCRIPTION_LENGTH,
+  MAX_BOX_NAME_LENGTH,
+  MAX_BOX_TAGLINE_LENGTH,
+  normalizeBoxText,
+} from "@/lib/box-validation";
 import { formatCount, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type EditErrors = { name?: string; url?: string; form?: string };
+type EditField = "name" | "url" | "tagline" | "description";
+type EditErrors = Partial<Record<EditField | "form", string>>;
+type EditValues = { name: string; websiteUrl: string; tagline: string; description: string };
+
+const hasFieldError = (errors: EditErrors) =>
+  !!(errors.name || errors.url || errors.tagline || errors.description);
 
 /** Message for a failed admin action; field errors only come from an edit. */
 function describeFailure(error: unknown, box: AdminBox): EditErrors {
@@ -30,8 +44,14 @@ function describeFailure(error: unknown, box: AdminBox): EditErrors {
   if (error.isNotFound) return { form: `${box.name} no longer exists. The list has been refreshed.` };
   if (error.isRateLimited) return { form: "Too many requests right now. Wait a moment and try again." };
   if (error.status === 400) {
-    const { name, websiteUrl } = error.fieldErrors;
-    if (name?.[0] || websiteUrl?.[0]) return { name: name?.[0], url: websiteUrl?.[0] };
+    const { name, websiteUrl, tagline, description } = error.fieldErrors;
+    const fields: EditErrors = {
+      name: name?.[0],
+      url: websiteUrl?.[0],
+      tagline: tagline?.[0],
+      description: description?.[0],
+    };
+    if (hasFieldError(fields)) return fields;
     return { form: "The change was not accepted. Check the fields and try again." };
   }
   return { form: "The server could not save the change. Try again in a moment." };
@@ -106,11 +126,12 @@ export function BoxModeration({ result, params }: { result: AdminBoxPage; params
     });
   }
 
-  function saveEdit(box: AdminBox, name: string, websiteUrl: string) {
+  function saveEdit(box: AdminBox, values: EditValues) {
     return run(box, async () => {
-      replaceBox(await api.admin.updateBox(box.id, { name, websiteUrl }));
+      // "" clears the tagline/description.
+      replaceBox(await api.admin.updateBox(box.id, values));
       setEditingId(null);
-      setAnnouncement(`${name} saved.`);
+      setAnnouncement(`${values.name} saved.`);
     });
   }
 
@@ -192,7 +213,7 @@ export function BoxModeration({ result, params }: { result: AdminBoxPage; params
                       box={box}
                       busy={busy}
                       onCancel={() => setEditingId(null)}
-                      onSave={(name, url) => saveEdit(box, name, url)}
+                      onSave={(values) => saveEdit(box, values)}
                     />
                   ) : (
                     <div className="flex flex-wrap items-center gap-4">
@@ -211,6 +232,7 @@ export function BoxModeration({ result, params }: { result: AdminBoxPage; params
                           <span className="truncate">{displayUrl(box.websiteUrl)}</span>
                           <ExternalLink className="size-3.5 flex-none" aria-hidden="true" />
                         </a>
+                        <BoxText tagline={box.tagline} description={box.description} className="mt-1" />
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           Submitted {formatDate(box.createdAt)}
                           {box.status === "APPROVED" && ` · ${formatCount(box.clickCount)} clicks`}
@@ -380,21 +402,33 @@ function EditRow({
   box: AdminBox;
   busy: boolean;
   onCancel: () => void;
-  onSave: (name: string, url: string) => Promise<EditErrors | null>;
+  onSave: (values: EditValues) => Promise<EditErrors | null>;
 }) {
   const ids = useId();
   const [name, setName] = useState(box.name);
   const [url, setUrl] = useState(box.websiteUrl);
+  const [tagline, setTagline] = useState(box.tagline ?? "");
+  const [description, setDescription] = useState(box.description ?? "");
   const [errors, setErrors] = useState<EditErrors>({});
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const local = { name: boxNameError(name), url: boxUrlError(url) };
-    if (local.name || local.url) return setErrors(local);
+    const local: EditErrors = {
+      name: boxNameError(name),
+      url: boxUrlError(url),
+      tagline: boxTextError(tagline, MAX_BOX_TAGLINE_LENGTH, "tagline"),
+      description: boxTextError(description, MAX_BOX_DESCRIPTION_LENGTH, "description"),
+    };
+    if (hasFieldError(local)) return setErrors(local);
     setErrors({});
-    const failure = await onSave(name.trim(), url.trim());
+    const failure = await onSave({
+      name: name.trim(),
+      websiteUrl: url.trim(),
+      tagline: normalizeBoxText(tagline),
+      description: normalizeBoxText(description),
+    });
     // A form-wide failure is shown above the list.
-    if (failure && (failure.name || failure.url)) setErrors({ name: failure.name, url: failure.url });
+    if (failure && hasFieldError(failure)) setErrors({ ...failure, form: undefined });
   }
 
   return (
@@ -437,7 +471,46 @@ function EditRow({
           </p>
         )}
       </div>
-      <div className="flex gap-2 sm:mt-6.5">
+      <div className="basis-full">
+        <label htmlFor={`${ids}-tagline`} className="mb-1.5 block text-sm font-semibold">
+          Tagline <span className="font-normal text-muted-foreground">(optional)</span>
+        </label>
+        <input
+          id={`${ids}-tagline`}
+          value={tagline}
+          maxLength={MAX_BOX_TAGLINE_LENGTH}
+          aria-invalid={errors.tagline ? true : undefined}
+          aria-describedby={errors.tagline ? `${ids}-tagline-error` : undefined}
+          onChange={(event) => setTagline(event.target.value)}
+          className={adminInputClass}
+        />
+        {errors.tagline && (
+          <p id={`${ids}-tagline-error`} className="mt-1.5 text-sm text-destructive">
+            {errors.tagline}
+          </p>
+        )}
+      </div>
+      <div className="basis-full">
+        <label htmlFor={`${ids}-description`} className="mb-1.5 block text-sm font-semibold">
+          Description <span className="font-normal text-muted-foreground">(optional)</span>
+        </label>
+        <textarea
+          id={`${ids}-description`}
+          rows={3}
+          value={description}
+          maxLength={MAX_BOX_DESCRIPTION_LENGTH}
+          aria-invalid={errors.description ? true : undefined}
+          aria-describedby={errors.description ? `${ids}-description-error` : undefined}
+          onChange={(event) => setDescription(event.target.value)}
+          className={cn(adminInputClass, "h-auto resize-none py-2.5")}
+        />
+        {errors.description && (
+          <p id={`${ids}-description-error`} className="mt-1.5 text-sm text-destructive">
+            {errors.description}
+          </p>
+        )}
+      </div>
+      <div className="flex gap-2">
         <button type="submit" disabled={busy} className={cn(primaryButtonClass, "h-11 disabled:opacity-60")}>
           {busy ? "Saving…" : "Save"}
         </button>

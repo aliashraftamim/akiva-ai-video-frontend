@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { SubmitBoxForm } from "./submit-box-form";
@@ -77,12 +77,31 @@ describe("SubmitBoxForm", () => {
     expect(submitBox).toHaveBeenCalledWith({
       name: "Frameforge",
       websiteUrl: "https://frameforge.example.com",
+      tagline: "",
+      description: "",
       banner: file,
       website: "",
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Add another box" }));
     expect(screen.getByLabelText("Name")).toHaveValue("");
+  });
+
+  it("sends the optional tagline and description, with whitespace collapsed, and previews them", async () => {
+    submitBox.mockResolvedValue(undefined);
+    fill();
+    fireEvent.change(screen.getByLabelText(/Tagline/), { target: { value: "  Cinematic   AI video " } });
+    fireEvent.change(screen.getByLabelText(/Short description/), { target: { value: "Prompt in,\nclip out." } });
+
+    const preview = screen.getByRole("complementary", { name: "Preview" });
+    expect(within(preview).getByText("Cinematic AI video")).toBeInTheDocument();
+    expect(within(preview).getByText("Prompt in, clip out.")).toBeInTheDocument();
+
+    submit();
+    await screen.findByText("Thanks — your box is pending review");
+    expect(submitBox).toHaveBeenCalledWith(
+      expect.objectContaining({ tagline: "Cinematic AI video", description: "Prompt in, clip out." }),
+    );
   });
 
   it("disables the button while the request is in flight", async () => {

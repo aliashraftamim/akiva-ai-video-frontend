@@ -63,6 +63,28 @@ export function BoxBanner({ name, src, banner, className, compact, children }: B
   );
 }
 
+/**
+ * The owner's optional tagline and description (plain text, rendered as text so no markup
+ * runs). Clamped so one long pitch does not stretch its row of the grid.
+ */
+export function BoxText({
+  tagline,
+  description,
+  className,
+}: {
+  tagline?: string | null;
+  description?: string | null;
+  className?: string;
+}) {
+  if (!tagline && !description) return null;
+  return (
+    <div className={cn("mt-2 space-y-1 text-sm", className)}>
+      {tagline && <p className="line-clamp-2 font-medium">{tagline}</p>}
+      {description && <p className="line-clamp-3 leading-relaxed text-muted-foreground">{description}</p>}
+    </div>
+  );
+}
+
 /** `rank` is omitted while searching, where the position is not the overall rank. */
 export function BoxCard({ box, rank }: { box: PublicBox; rank?: number }) {
   const isTop = rank !== undefined && rank <= 3;
@@ -87,16 +109,19 @@ export function BoxCard({ box, rank }: { box: PublicBox; rank?: number }) {
           </span>
         )}
       </BoxBanner>
-      <div className="flex items-center gap-3 px-4 pt-3.5 pb-4">
-        <div className="min-w-0 flex-1 truncate font-semibold">{box.name}</div>
-        <div className="text-right">
-          <div className="text-[15px] font-semibold tabular-nums">{formatCount(box.clickCount)}</div>
-          <div className="text-xs text-muted-foreground">clicks</div>
+      <div className="px-4 pt-3.5 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 truncate font-semibold">{box.name}</div>
+          <div className="text-right">
+            <div className="text-[15px] font-semibold tabular-nums">{formatCount(box.clickCount)}</div>
+            <div className="text-xs text-muted-foreground">clicks</div>
+          </div>
+          <ArrowUpRight
+            className="size-4.5 text-muted-foreground transition-colors group-hover:text-foreground"
+            aria-hidden="true"
+          />
         </div>
-        <ArrowUpRight
-          className="size-4.5 text-muted-foreground transition-colors group-hover:text-foreground"
-          aria-hidden="true"
-        />
+        <BoxText tagline={box.tagline} description={box.description} />
       </div>
     </a>
   );
