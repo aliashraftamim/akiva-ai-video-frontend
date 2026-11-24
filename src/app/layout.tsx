@@ -34,7 +34,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="flex min-h-full flex-col">
+      <body
+        className="flex min-h-full flex-col"
+        // Extensions such as Grammarly add attributes to <body> before React hydrates.
+        // Only this element's own attributes are ignored, not its children.
+        suppressHydrationWarning
+      >
         <ThemeKeeper />
         {children}
       </body>

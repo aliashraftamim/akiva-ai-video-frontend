@@ -89,6 +89,11 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   query?: Record<string, QueryValue>;
   /** Plain objects are sent as JSON; FormData is sent as multipart. */
   body?: unknown;
+  /**
+   * In the browser, call the API through the frontend host (`/api/v1/...`, rewritten to the
+   * backend by next.config.ts) instead of NEXT_PUBLIC_API_URL. Credentialed calls always do.
+   */
+  sameOrigin?: boolean;
 };
 
 async function readJson(response: Response): Promise<unknown> {
@@ -99,7 +104,7 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { query, body, headers, ...init } = options;
+  const { query, body, headers, sameOrigin, ...init } = options;
   const finalHeaders = new Headers(headers);
   finalHeaders.set("Accept", "application/json");
 
@@ -115,9 +120,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   let response: Response;
   try {
     const directUrl = apiUrl(path, query);
-    // Keep browser sessions on the frontend host, including when opened by LAN IP.
+    // Keep browser sessions (and uploads) on the frontend host, including when opened by LAN
+    // IP, where NEXT_PUBLIC_API_URL (localhost) is unreachable or not an allowed CORS origin.
     // Server Components still call Express directly with their forwarded cookie.
-    const url = typeof window !== "undefined" && init.credentials === "include"
+    const url = typeof window !== "undefined" && (sameOrigin || init.credentials === "include")
       ? `/api/v1${directUrl.slice(apiBaseUrl().length)}`
       : directUrl;
     response = await fetch(url, { ...init, headers: finalHeaders, body: payload });
@@ -167,7 +173,7 @@ export const api = {
     if (input.description) form.set("description", input.description);
     form.set("banner", input.banner);
     form.set("website", input.website ?? "");
-    return request<void>("/boxes", { method: "POST", body: form });
+    return request<void>("/boxes", { method: "POST", body: form, sameOrigin: true });
   },
 
   /** Href for a box: the API counts the click, then redirects to its site. */

@@ -20,7 +20,7 @@ export type PublicBox = {
   tagline: string | null;
   /** Owner-written plain text, up to 200 characters; null when not given. */
   description: string | null;
-  /** Root-relative path served by the API (`/uploads/...`); prefix with the API origin. */
+  /** Absolute S3 URL, or a root-relative `/uploads/...` path when the API stores files on disk; pass through `assetUrl()`. */
   bannerUrl: string;
   clickCount: number;
 };

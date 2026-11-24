@@ -93,7 +93,8 @@ describe("public endpoints", () => {
     ).resolves.toBeUndefined();
 
     const { url, init, headers } = lastCall();
-    expect(url).toBe("https://apvid.test/api/v1/boxes");
+    // Same-origin path (rewritten by next.config.ts), so it works when opened by LAN IP.
+    expect(url).toBe("/api/v1/boxes");
     expect(init.method).toBe("POST");
     expect(headers.has("Content-Type")).toBe(false);
     const form = init.body as FormData;

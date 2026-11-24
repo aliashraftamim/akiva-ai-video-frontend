@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/api/v1/auth/:path*", destination: `${backend}/auth/:path*` },
       { source: "/api/v1/admin/:path*", destination: `${backend}/admin/:path*` },
+      // Public box submission (multipart banner upload), so it also works from a LAN IP.
+      { source: "/api/v1/boxes", destination: `${backend}/boxes` },
     ];
   },
   turbopack: {

@@ -125,7 +125,7 @@ export function SubmitBoxForm() {
     setFormError(null);
     if (Object.keys(nextErrors).length > 0 || !file) return;
 
-    const honeypot = new FormData(event.currentTarget).get("company");
+    const honeypot = new FormData(event.currentTarget).get("hp_check");
     setSubmitting(true);
     try {
       await api.submitBox({
@@ -323,10 +323,12 @@ export function SubmitBoxForm() {
           <FieldError id={`${ids}-description-error`} message={errors.description} />
         </div>
 
-        {/* Honeypot: hidden from people, bots tend to fill it. */}
+        {/* Honeypot: hidden from people, bots tend to fill it. Its name/label must not look like
+            anything browser autofill knows (company, email, address…): Chrome ignores
+            autocomplete="off" and would fill it for real users, who then get rejected as bots. */}
         <div aria-hidden="true" className="absolute -left-[10000px] size-px overflow-hidden">
-          <label htmlFor={`${ids}-company`}>Company</label>
-          <input id={`${ids}-company`} name="company" type="text" tabIndex={-1} autoComplete="off" />
+          <label htmlFor={`${ids}-hp`}>Leave this empty</label>
+          <input id={`${ids}-hp`} name="hp_check" type="text" tabIndex={-1} autoComplete="off" />
         </div>
 
         {formError && (
