@@ -12,6 +12,9 @@ export type ApiErrorBody = {
 
 export type BoxStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+/** Preset card colours (same list as the API's BOX_ACCENT_COLORS). */
+export type BoxAccent = "violet" | "blue" | "emerald" | "amber" | "rose" | "slate";
+
 export type PublicBox = {
   id: string;
   name: string;
@@ -20,6 +23,12 @@ export type PublicBox = {
   tagline: string | null;
   /** Owner-written plain text, up to 200 characters; null when not given. */
   description: string | null;
+  /** Card colour picked by the owner (see BOX_ACCENTS in box-style.ts); null = default style. */
+  accentColor: BoxAccent | null;
+  /** Up to 3 short selling points, plain text, up to 40 characters each. */
+  highlights: string[];
+  /** Button label, up to 24 characters; null = "Visit site". */
+  ctaLabel: string | null;
   /** Absolute S3 URL, or a root-relative `/uploads/...` path when the API stores files on disk; pass through `assetUrl()`. */
   bannerUrl: string;
   clickCount: number;
@@ -80,13 +89,18 @@ export type BoxSubmission = {
   websiteUrl: string;
   tagline?: string;
   description?: string;
+  accentColor?: BoxAccent;
+  highlights?: string[];
+  ctaLabel?: string;
   banner: Blob;
   /** Honeypot: real visitors leave it empty. */
   website?: string;
 };
 
-/** `null` or "" clears tagline/description. */
-export type AdminBoxUpdate = Partial<Pick<AdminBox, "status" | "name" | "websiteUrl" | "tagline" | "description">>;
+/** `null` or "" clears tagline, description, accentColor and ctaLabel; `[]` clears highlights. */
+export type AdminBoxUpdate = Partial<
+  Pick<AdminBox, "status" | "name" | "websiteUrl" | "tagline" | "description" | "highlights" | "ctaLabel">
+> & { accentColor?: BoxAccent | "" | null };
 
 export type LoginInput = { email: string; password: string };
 

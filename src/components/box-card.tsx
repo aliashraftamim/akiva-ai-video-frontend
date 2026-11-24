@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { api, assetUrl, type PublicBox } from "@/lib/api";
 import { formatCount } from "@/lib/format";
+import { boxAccent, DEFAULT_BOX_CTA } from "@/lib/box-style";
 
 type BoxBannerProps = {
   name: string;
@@ -85,6 +86,66 @@ export function BoxText({
   );
 }
 
+/** Thin bar in the owner's colour across the top of a card; nothing for the default style. */
+export function BoxAccentBar({ accentColor }: { accentColor?: string | null }) {
+  const colors = boxAccent(accentColor);
+  if (!colors) return null;
+  return <div aria-hidden="true" className="h-1.5" style={{ backgroundColor: colors.accent }} />;
+}
+
+/** The owner's highlights as small chips (plain text). The dot takes the card colour. */
+export function BoxHighlights({
+  highlights,
+  accentColor,
+  className,
+}: {
+  highlights?: string[];
+  accentColor?: string | null;
+  className?: string;
+}) {
+  const items = (highlights ?? []).filter(Boolean);
+  if (items.length === 0) return null;
+  const colors = boxAccent(accentColor);
+  return (
+    <ul className={cn("mt-2.5 flex flex-wrap gap-1.5", className)}>
+      {items.map((item, index) => (
+        <li
+          key={`${index}-${item}`}
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium"
+        >
+          <span
+            aria-hidden="true"
+            className="size-1.5 flex-none rounded-full bg-foreground/50"
+            style={colors ? { backgroundColor: colors.accent } : undefined}
+          />
+          <span className="truncate">{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Button-styled label at the bottom of a card, shown once the owner picked a colour or wrote
+ * a label. A span, not a button: the whole card is already the link.
+ */
+export function BoxCta({ ctaLabel, accentColor }: { ctaLabel?: string | null; accentColor?: string | null }) {
+  const colors = boxAccent(accentColor);
+  if (!ctaLabel && !colors) return null;
+  return (
+    <span
+      className={cn(
+        "mt-3.5 inline-flex h-9 max-w-full items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold",
+        colors ? "text-white" : "bg-foreground text-background",
+      )}
+      style={colors ? { backgroundColor: colors.accent } : undefined}
+    >
+      <span className="truncate">{ctaLabel || DEFAULT_BOX_CTA}</span>
+      <ArrowUpRight className="size-4 flex-none" aria-hidden="true" />
+    </span>
+  );
+}
+
 /** `rank` is omitted while searching, where the position is not the overall rank. */
 export function BoxCard({ box, rank }: { box: PublicBox; rank?: number }) {
   const isTop = rank !== undefined && rank <= 3;
@@ -97,6 +158,7 @@ export function BoxCard({ box, rank }: { box: PublicBox; rank?: number }) {
       aria-label={`${rank ? `#${rank} ` : ""}${box.name}, ${formatCount(box.clickCount)} clicks, opens its site in a new tab`}
       className="group flex flex-col overflow-hidden rounded-2xl border bg-card transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(10,10,10,0.08)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-brand"
     >
+      <BoxAccentBar accentColor={box.accentColor} />
       <BoxBanner name={box.name} src={assetUrl(box.bannerUrl)}>
         {rank !== undefined && (
           <span
@@ -122,6 +184,8 @@ export function BoxCard({ box, rank }: { box: PublicBox; rank?: number }) {
           />
         </div>
         <BoxText tagline={box.tagline} description={box.description} />
+        <BoxHighlights highlights={box.highlights} accentColor={box.accentColor} />
+        <BoxCta ctaLabel={box.ctaLabel} accentColor={box.accentColor} />
       </div>
     </a>
   );

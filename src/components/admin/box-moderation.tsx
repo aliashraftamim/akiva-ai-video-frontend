@@ -13,7 +13,7 @@ import {
 } from "@/components/admin/box-moderation-params";
 import { StatusBadge } from "@/components/admin/page-header";
 import { adminInputClass, primaryButtonClass, secondaryButtonClass } from "@/components/admin/styles";
-import { BoxBanner, BoxText } from "@/components/box-card";
+import { BoxBanner, BoxHighlights, BoxText } from "@/components/box-card";
 import { MAX_QUERY_LENGTH } from "@/components/box-directory";
 import { SEARCH_DEBOUNCE_MS } from "@/components/box-search";
 import { api, assetUrl, isApiError, type AdminBox, type AdminBoxPage, type BoxStatus } from "@/lib/api";
@@ -233,6 +233,7 @@ export function BoxModeration({ result, params }: { result: AdminBoxPage; params
                           <ExternalLink className="size-3.5 flex-none" aria-hidden="true" />
                         </a>
                         <BoxText tagline={box.tagline} description={box.description} className="mt-1" />
+                        <BoxHighlights highlights={box.highlights} accentColor={box.accentColor} className="mt-1.5" />
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           Submitted {formatDate(box.createdAt)}
                           {box.status === "APPROVED" && ` · ${formatCount(box.clickCount)} clicks`}

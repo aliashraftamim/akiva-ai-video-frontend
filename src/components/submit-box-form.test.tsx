@@ -79,6 +79,9 @@ describe("SubmitBoxForm", () => {
       websiteUrl: "https://frameforge.example.com",
       tagline: "",
       description: "",
+      accentColor: undefined,
+      highlights: [],
+      ctaLabel: "",
       banner: file,
       website: "",
     });
@@ -102,6 +105,44 @@ describe("SubmitBoxForm", () => {
     expect(submitBox).toHaveBeenCalledWith(
       expect.objectContaining({ tagline: "Cinematic AI video", description: "Prompt in, clip out." }),
     );
+  });
+
+  it("sends the card style and previews it", async () => {
+    submitBox.mockResolvedValue(undefined);
+    fill();
+    const preview = screen.getByRole("complementary", { name: "Preview" });
+    // Default style: no button until a colour or label is picked.
+    expect(within(preview).queryByText("Visit site")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Green" }));
+    expect(screen.getByRole("radio", { name: "Green" })).toHaveAttribute("aria-checked", "true");
+    expect(within(preview).getByText("Visit site")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Highlight 1"), { target: { value: " 4K   export " } });
+    fireEvent.change(screen.getByLabelText("Highlight 3"), { target: { value: "Free trial" } });
+    fireEvent.change(screen.getByLabelText("Button text"), { target: { value: "Try free" } });
+    expect(within(preview).getByText("4K export")).toBeInTheDocument();
+    expect(within(preview).getByText("Try free")).toBeInTheDocument();
+
+    submit();
+    await screen.findByText("Thanks — your box is pending review");
+    expect(submitBox).toHaveBeenCalledWith(
+      expect.objectContaining({ accentColor: "emerald", highlights: ["4K export", "Free trial"], ctaLabel: "Try free" }),
+    );
+  });
+
+  it("shows an API error for the highlights next to them", async () => {
+    submitBox.mockRejectedValue(
+      new ApiError(400, "Validation failed", {
+        formErrors: [],
+        fieldErrors: { highlights: ["Keep each highlight under 40 characters."] },
+      }),
+    );
+    fill();
+    submit();
+
+    expect(await screen.findByText("Keep each highlight under 40 characters.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Highlight 1")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("disables the button while the request is in flight", async () => {

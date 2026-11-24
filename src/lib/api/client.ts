@@ -171,6 +171,10 @@ export const api = {
     form.set("websiteUrl", input.websiteUrl);
     if (input.tagline) form.set("tagline", input.tagline);
     if (input.description) form.set("description", input.description);
+    if (input.accentColor) form.set("accentColor", input.accentColor);
+    // Repeated field: the API reads one value as a string and several as an array.
+    for (const highlight of input.highlights ?? []) if (highlight) form.append("highlights", highlight);
+    if (input.ctaLabel) form.set("ctaLabel", input.ctaLabel);
     form.set("banner", input.banner);
     form.set("website", input.website ?? "");
     return request<void>("/boxes", { method: "POST", body: form, sameOrigin: true });

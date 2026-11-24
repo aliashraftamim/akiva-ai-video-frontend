@@ -3,8 +3,15 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, Upload } from "lucide-react";
-import { BoxBanner, BoxText } from "@/components/box-card";
-import { api, isApiError } from "@/lib/api";
+import { BoxAccentBar, BoxBanner, BoxCta, BoxHighlights, BoxText } from "@/components/box-card";
+import { api, isApiError, type BoxAccent } from "@/lib/api";
+import {
+  BOX_ACCENT_NAMES,
+  BOX_ACCENTS,
+  MAX_BOX_CTA_LENGTH,
+  MAX_BOX_HIGHLIGHT_LENGTH,
+  MAX_BOX_HIGHLIGHTS,
+} from "@/lib/box-style";
 import {
   boxNameError,
   boxTextError,
@@ -21,7 +28,7 @@ import { cn } from "@/lib/utils";
 const MAX_UPLOAD_MB = 5;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-type Field = "banner" | "name" | "url" | "tagline" | "description";
+type Field = "banner" | "name" | "url" | "tagline" | "description" | "accent" | "highlights" | "cta";
 type Errors = Partial<Record<Field, string>>;
 
 /** API field name → form field. */
@@ -31,6 +38,9 @@ const API_FIELDS: Record<string, Field> = {
   websiteUrl: "url",
   tagline: "tagline",
   description: "description",
+  accentColor: "accent",
+  highlights: "highlights",
+  ctaLabel: "cta",
 };
 
 function validate(
@@ -89,6 +99,8 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
+const HIGHLIGHT_EXAMPLES = ["e.g. 4K export", "e.g. Free trial", "e.g. No watermark"];
+
 const inputClass =
   "h-12 w-full rounded-xl border border-neutral-300 bg-background px-3.5 text-base outline-none placeholder:text-muted-foreground focus:border-brand focus:ring-3 focus:ring-brand/15 aria-invalid:border-destructive dark:border-input";
 
@@ -98,6 +110,9 @@ export function SubmitBoxForm() {
   const [url, setUrl] = useState("");
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
+  const [accentColor, setAccentColor] = useState<BoxAccent | null>(null);
+  const [highlights, setHighlights] = useState<string[]>(() => Array(MAX_BOX_HIGHLIGHTS).fill(""));
+  const [ctaLabel, setCtaLabel] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
@@ -133,6 +148,9 @@ export function SubmitBoxForm() {
         websiteUrl: url.trim(),
         tagline: normalizeBoxText(tagline),
         description: normalizeBoxText(description),
+        accentColor: accentColor ?? undefined,
+        highlights: highlights.map(normalizeBoxText).filter(Boolean),
+        ctaLabel: normalizeBoxText(ctaLabel),
         banner: file,
         website: typeof honeypot === "string" ? honeypot : "",
       });
@@ -151,6 +169,9 @@ export function SubmitBoxForm() {
     setUrl("");
     setTagline("");
     setDescription("");
+    setAccentColor(null);
+    setHighlights(Array(MAX_BOX_HIGHLIGHTS).fill(""));
+    setCtaLabel("");
     selectFile(null);
     setErrors({});
     setFormError(null);
@@ -323,6 +344,94 @@ export function SubmitBoxForm() {
           <FieldError id={`${ids}-description-error`} message={errors.description} />
         </div>
 
+        <fieldset className="flex flex-col gap-5 rounded-xl border p-4 sm:p-5">
+          <legend className="px-1.5 text-[15px] font-semibold">
+            Style your box <span className="font-normal text-muted-foreground">(optional)</span>
+          </legend>
+          <p className="-mt-2 text-[13px] text-muted-foreground">
+            Make your box stand out. Check the live preview as you go.
+          </p>
+
+          <div role="radiogroup" aria-labelledby={`${ids}-accent-label`}>
+            <span id={`${ids}-accent-label`} className="mb-2 block text-sm font-semibold">
+              Colour
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {[null, ...BOX_ACCENT_NAMES].map((name) => {
+                const selected = accentColor === name;
+                return (
+                  <button
+                    key={name ?? "default"}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setAccentColor(name)}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                      selected && "border-foreground bg-muted font-semibold",
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-4 rounded-full border bg-foreground"
+                      style={name ? { backgroundColor: BOX_ACCENTS[name].accent } : undefined}
+                    />
+                    {name ? BOX_ACCENTS[name].label : "Default"}
+                  </button>
+                );
+              })}
+            </div>
+            <FieldError id={`${ids}-accent-error`} message={errors.accent} />
+          </div>
+
+          <div>
+            <span className="mb-2 block text-sm font-semibold">Highlights</span>
+            <div className="flex flex-col gap-2">
+              {highlights.map((value, index) => (
+                <input
+                  key={index}
+                  type="text"
+                  maxLength={MAX_BOX_HIGHLIGHT_LENGTH}
+                  value={value}
+                  onChange={(event) =>
+                    setHighlights((current) => current.map((item, i) => (i === index ? event.target.value : item)))
+                  }
+                  placeholder={HIGHLIGHT_EXAMPLES[index]}
+                  aria-label={`Highlight ${index + 1}`}
+                  aria-invalid={!!errors.highlights}
+                  aria-describedby={`${ids}-highlights-hint${errors.highlights ? ` ${ids}-highlights-error` : ""}`}
+                  className={cn(inputClass, "h-11")}
+                />
+              ))}
+            </div>
+            <p id={`${ids}-highlights-hint`} className="mt-1.5 text-[13px] text-muted-foreground">
+              Up to {MAX_BOX_HIGHLIGHTS} short points, {MAX_BOX_HIGHLIGHT_LENGTH} characters each.
+            </p>
+            <FieldError id={`${ids}-highlights-error`} message={errors.highlights} />
+          </div>
+
+          <div>
+            <label htmlFor={`${ids}-cta`} className="mb-2 block text-sm font-semibold">
+              Button text
+            </label>
+            <input
+              id={`${ids}-cta`}
+              type="text"
+              maxLength={MAX_BOX_CTA_LENGTH}
+              value={ctaLabel}
+              onChange={(event) => setCtaLabel(event.target.value)}
+              placeholder="Visit site"
+              aria-invalid={!!errors.cta}
+              aria-describedby={`${ids}-cta-hint${errors.cta ? ` ${ids}-cta-error` : ""}`}
+              className={cn(inputClass, "h-11")}
+            />
+            <p id={`${ids}-cta-hint`} className="mt-1.5 text-[13px] text-muted-foreground">
+              e.g. &ldquo;Try free&rdquo;. Up to {MAX_BOX_CTA_LENGTH} characters.
+            </p>
+            <FieldError id={`${ids}-cta-error`} message={errors.cta} />
+          </div>
+        </fieldset>
+
         {/* Honeypot: hidden from people, bots tend to fill it. Its name/label must not look like
             anything browser autofill knows (company, email, address…): Chrome ignores
             autocomplete="off" and would fill it for real users, who then get rejected as bots. */}
@@ -362,6 +471,7 @@ export function SubmitBoxForm() {
             Live preview
           </p>
           <div className="overflow-hidden rounded-2xl border bg-card">
+            <BoxAccentBar accentColor={accentColor} />
             {previewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- local blob preview
               <img src={previewUrl} alt="" className="aspect-video w-full object-cover" />
@@ -374,6 +484,8 @@ export function SubmitBoxForm() {
               <div className="font-semibold">{name || "Your box name"}</div>
               <div className="mt-0.5 truncate text-sm text-muted-foreground">{displayDomain}</div>
               <BoxText tagline={normalizeBoxText(tagline)} description={normalizeBoxText(description)} />
+              <BoxHighlights highlights={highlights.map(normalizeBoxText)} accentColor={accentColor} />
+              <BoxCta ctaLabel={normalizeBoxText(ctaLabel)} accentColor={accentColor} />
             </div>
           </div>
         </div>
